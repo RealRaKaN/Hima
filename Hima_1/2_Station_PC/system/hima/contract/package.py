@@ -9,7 +9,7 @@ cannot express:
   - t_start <= t_end; event clip frames consistent;
   - budget numbers match the items (used = sum of stored bytes, dropped_count, over_budget);
   - an id_switch item names two tracks and has 'prev';
-  - at most one flight_log (always stored); a flight_image has sample_t inside its time range,
+  - Phase 3: at most one flight_log (always stored); a flight_image has sample_t inside its time range,
     names its window exactly when purpose = window, and is never no_media (taken onboard, not cut from
     a video file, so the "no video -> no_media" rule does not apply to it).
 verify_package_dir(folder): the manifest is valid AND every stored file exists with the
@@ -129,8 +129,8 @@ def _semantic_errors(doc: dict[str, Any]) -> list[ContractError]:
                 err(f"{p}/window", "a window image names its window; other images have window null")
             if state == "no_media":
                 err(f"{p}/state", "a flight image is taken onboard: stored or dropped, never no_media")
-            if (it["priority"] == 0) != (it["purpose"] == "vehicle_follow"):
-                err(f"{p}/priority", "vehicle_follow images are priority 0 (never dropped); other images 1-3")
+            if (it["priority"] == 0) != (it["purpose"] in ("vehicle_follow", "injured")):
+                err(f"{p}/priority", "vehicle_follow and injured images are priority 0 (never dropped); other images 1-3")
         else:                                   # uncertain_detection
             if it["criterion"] == "id_switch":
                 if len(it["track_ids"]) != 2 or "prev" not in it:

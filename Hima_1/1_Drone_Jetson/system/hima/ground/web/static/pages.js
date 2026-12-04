@@ -35,10 +35,10 @@ PAGES.overview = async (v) => {
   <div class="kpis">
     <div class="kpi"><div class="l">Flights</div><div class="v">${t.missions}</div><div class="s">${Object.keys(d.trend.days).length ? d.trend.days.length + " flight days" : ""}</div></div>
     <div class="kpi"><div class="l">Flight time</div><div class="v">${fmt.dur(t.flight_s)}</div><div class="s">${fmt.n(t.flight_s / 60, 0)} min in the air</div></div>
-    <div class="kpi"><div class="l">Animal tracks</div><div class="v">${fmt.n(t.tracks)}</div>
+    <div class="kpi"><div class="l">${d.animals_joined ? "Animals" : "Animal tracks"}</div><div class="v">${fmt.n(t.tracks)}</div>
       <div class="mini">${sp.map(([k, n]) => html`<i style="width:${n / Math.max(1, t.tracks) * 100}%;background:${spColor(k)}" data-tip="${tipOf`<b>${spName(k)}</b>: ${n}`}"></i>`)}</div>
       <div class="s">${sp.map(([k, n], i) => html`${i ? " · " : ""}${spName(k)} ${n}`)}</div></div>
-    <div class="kpi alert"><div class="l">Tracks in alert</div><div class="v">${t.alert_tracks}</div><div class="s">${fmt.pct(t.alert_tracks / Math.max(1, t.tracks) * 100)} of all tracks</div></div>
+    <div class="kpi alert"><div class="l">${d.animals_joined ? "Animals in alert" : "Tracks in alert"}</div><div class="v">${t.alert_tracks}</div><div class="s">${fmt.pct(t.alert_tracks / Math.max(1, t.tracks) * 100)} of all ${d.animals_joined ? "animals" : "tracks"}</div></div>
     <div class="kpi"><div class="l">Uncertain detections</div><div class="v">${fmt.n(Object.values(t.uncertain).reduce((a, b) => a + b, 0))}</div><div class="s">${t.uncertain_with_image} with an image to review</div></div>
     <div class="kpi"><div class="l">Archive check</div><div class="v" style="color:${Object.keys(d.problems).length ? "var(--bad)" : "var(--ok)"}">${Object.keys(d.problems).length ? Object.keys(d.problems).length + " bad" : "All OK"}</div><div class="s">SHA-256 of every archived file</div></div>
   </div>
@@ -91,21 +91,23 @@ PAGES.overview = async (v) => {
 };
 
 // =============================================================================================== Mission
-const MTABS = [["report", "Report"], ["animals", "Animals"], ["timeline", "Timeline"], ["map", "Map"], ["media", "Images & clips"], ["log", "Flight log"], ["files", "Files"]];
+const MTABS = [["report", "Report"], ["animals", "Animals"], ["timeline", "Timeline"], ["map", "Map"], ["media", "Images & clips"], ["auto", "Autonomy"], ["log", "Flight log"], ["files", "Files"]];
 PAGES.mission = async (v, args) => {
   const list = await missionList();
   if (!list.rows.length) { v.innerHTML = String(html`<div class="page-head"><h1>Mission</h1></div><div class="empty">The archive is empty. Packages arrive from the drone over Wi-Fi, or by hand: <span class="mono">python -m hima ingest &lt;package&gt; --archive …</span></div>`); return; }
   let mid = args[0] || (APP.state && APP.state.newest) || list.rows[0].mission_id;
   if (!list.rows.find(r => r.mission_id === mid)) { await missionList(true); if (!LIST.rows.find(r => r.mission_id === mid)) mid = LIST.rows[0].mission_id; }
-  const tab = MTABS.find(t => t[0] === args[1]) ? args[1] : "report";
   if (!MCACHE.has(mid)) { v.innerHTML = String(skeleton()); MCACHE.set(mid, await getJSON(`/api/mission/${encodeURIComponent(mid)}`)); }
   const m = MCACHE.get(mid), rows = LIST.rows, i = rows.findIndex(r => r.mission_id === mid), row = rows[i];
+  const auto = m.flight && m.flight.autonomy && m.flight.autonomy.active ? m.flight.autonomy : null;
+  const tabs = MTABS.filter(([k]) => k !== "auto" || auto);
+  const tab = tabs.find(t => t[0] === args[1]) ? args[1] : "report";
   const rep = m.report, sp = Object.entries(rep.tracks_by_species);
-  const counts = {report: rep.narrative ? rep.incidents.length : rep.findings.length, animals: m.animals.length, timeline: m.events.length, media: m.media.clips.length + m.media.stills.length + m.media.images.length, log: m.flight ? m.flight.events.length : 0};
+  const counts = {report: rep.narrative ? rep.incidents.length : rep.findings.length, animals: m.animals.length, timeline: m.events.length, media: m.media.clips.length + m.media.stills.length + m.media.images.length, auto: auto ? auto.follows.length + auto.candidates.length + auto.watch.length : 0, log: m.flight ? m.flight.events.length : 0};
   v.innerHTML = String(html`
   <div class="page-head"><div class="row" style="gap:12px">
       <div class="picker" id="pk"><button class="picker-btn" id="pkB"><div style="flex:1;min-width:0"><div class="t">${fmt.date(row.flight_date)} · <span class="mono">${mid}</span></div>
-        <div class="d">${fmt.dur(rep.duration_s)} · ${rep.tracks_seen} tracks · ${rep.alert_track_ids.length} in alert · ${SOURCE_TXT[row.source] || row.source}</div></div>${virtualPill(m.virtual)}${icon("chev", 16)}</button></div>
+        <div class="d">${fmt.dur(rep.duration_s)} · ${rep.tracks_seen} ${rep.animals_joined ? "animals" : "tracks"} · ${rep.alert_track_ids.length} in alert · ${SOURCE_TXT[row.source] || row.source}</div></div>${virtualPill(m.virtual)}${icon("chev", 16)}</button></div>
       <button class="btn icon" id="pkPrev" title="Newer flight" ${i <= 0 ? "disabled" : ""}>${icon("left")}</button><button class="btn icon" id="pkNext" title="Older flight" ${i >= rows.length - 1 ? "disabled" : ""}>${icon("right")}</button>
     </div><div class="row no-print"><button class="btn" id="prt">${icon("print")} Print report</button></div></div>
   ${m.virtual ? html`<div class="callouts">${callout("virtual", m.main_virtual
@@ -114,14 +116,14 @@ PAGES.mission = async (v, args) => {
   ${m.session_error ? html`<div class="callouts">${callout("bad", html`The archived session cannot be read: ${m.session_error}`)}</div>` : ""}
   <div class="kpis">
     <div class="kpi"><div class="l">Flight time</div><div class="v">${fmt.dur(rep.duration_s)}</div><div class="s">${rep.metrics_known ? "with telemetry and camera data" : "no telemetry: nothing placed on the ground"}</div></div>
-    <div class="kpi"><div class="l">Animal tracks</div><div class="v">${rep.tracks_seen}</div>
+    <div class="kpi"><div class="l">${rep.animals_joined ? "Animals" : "Animal tracks"}</div><div class="v">${rep.tracks_seen}</div>${rep.animals_joined && rep.tracker_ids ? html`<div class="s">from ${rep.tracker_ids} tracker ids</div>` : ""}
       <div class="mini">${sp.map(([k, n]) => html`<i style="width:${n / Math.max(1, rep.tracks_seen) * 100}%;background:${spColor(k)}"></i>`)}</div>
       <div class="s">${sp.map(([k, n], j) => html`${j ? " · " : ""}<span class="sp"><i style="background:${spColor(k)}"></i>${spName(k)} ${n}</span>`)}</div></div>
-    <div class="kpi alert"><div class="l">Tracks in alert</div><div class="v">${rep.alert_track_ids.length}</div><div class="s mono">${rep.alert_track_ids.map(x => "T" + x).join(" ") || "none"}</div></div>
+    <div class="kpi alert"><div class="l">${rep.animals_joined ? "Animals in alert" : "Tracks in alert"}</div><div class="v">${rep.alert_track_ids.length}</div><div class="s mono">${rep.alert_track_ids.map(x => "T" + x).join(" ") || "none"}</div></div>
     <div class="kpi"><div class="l">Clips · images</div><div class="v">${m.media.clips.filter(c => c.url).length}<small>clips</small> ${m.media.stills.filter(c => c.url).length + m.media.images.filter(c => c.url).length}<small>images</small></div><div class="s">${m.media.frame ? `${m.media.frame.w}×${m.media.frame.h} px video` : "no video in this flight"}</div></div>
     <div class="kpi"><div class="l">Report written by</div><div class="v" style="font-size:19px;margin-top:9px">${SOURCE_TXT[rep.source] || rep.source}</div><div class="s">${rep.model ? html`model <span class="mono">${rep.model}</span>` : ""}</div></div>
   </div>
-  <div class="tabs" id="mtabs">${MTABS.map(([k, l]) => html`<a href="#/mission/${mid}/${k}" class="${k === tab ? "on" : ""}">${l}${counts[k] ? html`<span class="cnt">${counts[k]}</span>` : ""}</a>`)}<span class="ink"></span></div>
+  <div class="tabs" id="mtabs">${tabs.map(([k, l]) => html`<a href="#/mission/${mid}/${k}" class="${k === tab ? "on" : ""}">${l}${counts[k] ? html`<span class="cnt">${counts[k]}</span>` : ""}</a>`)}<span class="ink"></span></div>
   <div id="mbody" class="view-in"></div>`);
   placeInk($("#mtabs")); requestAnimationFrame(() => placeInk($("#mtabs")));
   $("#pkPrev").onclick = () => go(`#/mission/${rows[i - 1].mission_id}/${tab}`);
@@ -139,7 +141,7 @@ function pickerMenu(pk, rows, mid, tab) {
     const draw = f => {
       const fl = rows.filter(r => !f || (r.mission_id + " " + r.flight_date + " " + r.source).toLowerCase().includes(f));
       $("#pmL", menu).innerHTML = String(html`${fl.map(r => html`<div class="pm-item ${r.mission_id === mid ? "on" : ""}" data-id="${r.mission_id}"><span class="t">${fmt.date(r.flight_date)} · <span class="mono">${r.mission_id}</span></span>
-        <span class="d">${fmt.dur(r.duration_s)} · ${r.tracks} tracks · ${r.alert_tracks} in alert · ${SOURCE_TXT[r.source] || r.source}</span><span class="p">${virtualPill(r.virtual)}</span></div>`)}`);
+        <span class="d">${fmt.dur(r.duration_s)} · ${r.tracks} ${r.animals_joined ? "animals" : "tracks"} · ${r.alert_tracks} in alert · ${SOURCE_TXT[r.source] || r.source}</span><span class="p">${virtualPill(r.virtual)}</span></div>`)}`);
       $$(".pm-item", menu).forEach(x => x.onclick = () => go(`#/mission/${x.dataset.id}/${tab}`));
     };
     menu.innerHTML = String(html`<input placeholder="Find a flight (date, id, source)" id="pmF"><div id="pmL"></div>`);
@@ -168,8 +170,8 @@ MISSION_TABS.report = (el, m) => {
         ${rep.source === "template" ? html`<div style="margin-top:12px">${callout("info", "The fixed template wrote this report: the AI model's text was not used (it failed the checks below) or was not asked.")}</div>` : ""}
         ${rep.source === "llm_repaired" ? html`<div style="margin-top:12px">${callout("warn", html`Template text replaced the model's for: ${(g.repaired || []).join(", ")}`)}</div>` : ""}
       </div>
-      ${rep.groups && rep.groups.length ? html`<div class="card"><div class="card-h"><h2>Groups</h2><span class="sub">the data behind the report: tracks found in one place (within ${rep.link_m} m of each other)</span></div>
-        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Group</th><th>From launch</th><th>Tracks</th><th>Seen together</th><th>Statuses</th><th class="n">Minutes</th></tr></thead><tbody>
+      ${rep.groups && rep.groups.length ? html`<div class="card"><div class="card-h"><h2>Groups</h2><span class="sub">the data behind the report: ${rep.animals_joined ? "animals" : "tracks"} found in one place (within ${rep.link_m} m of each other)</span></div>
+        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Group</th><th>From launch</th><th>${rep.animals_joined ? "Animals" : "Tracks"}</th><th>Seen together</th><th>Statuses</th><th class="n">Minutes</th></tr></thead><tbody>
         ${rep.groups.map(gr => html`<tr><td class="mono">${gr.group}</td><td style="white-space:nowrap">${gr.distance_from_launch_m >= 1000 ? (gr.distance_from_launch_m / 1000).toFixed(1) + " km" : gr.distance_from_launch_m + " m"} ${gr.direction_from_launch}</td>
           <td>${Object.entries(gr.by_species).map(([sp, n]) => html`<div style="white-space:nowrap">${n} ${SPECIES[sp] || sp}</div>`)}</td>
           <td>${Object.entries(gr.seen_together || {}).map(([sp, n]) => html`<div style="white-space:nowrap">≥ ${n} ${SPECIES[sp] || sp}</div>`)}</td>
@@ -220,7 +222,7 @@ MISSION_TABS.animals = (el, m) => {
   el.innerHTML = String(html`<div class="grid g-12" style="margin-bottom:16px">
     <div class="card"><div class="card-h"><h2>Status</h2><span class="sub">click to filter</span></div><div id="stF">${hbars(order.map(s => ({label: statusTag(s), value: counts[s], color: stColor(s)})))}</div></div>
     <div class="card"><div class="card-h"><h2>Behaviour of each track</h2><span class="sub">seconds resting · walking · running (from the session)</span></div><div class="chart" id="cEtho"></div></div></div>
-    <div class="card"><div class="card-h"><h2>Tracks</h2><span class="sub" id="tCnt"></span></div><div id="tAn"></div><p class="small muted">${m.census_note}</p></div>`);
+    <div class="card"><div class="card-h"><h2>${m.report.animals_joined ? "Animals" : "Tracks"}</h2><span class="sub" id="tCnt"></span></div><div id="tAn"></div><p class="small muted">${m.census_note}</p></div>`);
   const withE = m.animals.filter(a => a.ethogram_s).sort((a, b) => b.visible_s - a.visible_s).slice(0, 24);
   if (withE.length) vbars($("#cEtho", el), {cats: withE.map(a => ({key: a.track_id, label: `T${a.track_id} · ${spName(a.species)}`, short: "T" + a.track_id})),
     series: [{key: "resting", label: "Resting", color: "#3f9a6e"}, {key: "walking", label: "Walking", color: "#2f7fc1"}, {key: "running", label: "Running", color: "#e08a2e"}],
@@ -228,7 +230,7 @@ MISSION_TABS.animals = (el, m) => {
   else $("#cEtho", el).innerHTML = String(html`<div class="empty">No behaviour data in this session.</div>`);
   const draw = () => {
     const rows = m.animals.filter(a => !filt || a.status === filt);
-    $("#tCnt", el).textContent = filt ? `${rows.length} of ${m.animals.length} · ${stName(filt)}` : `${rows.length} tracks`;
+    $("#tCnt", el).textContent = filt ? `${rows.length} of ${m.animals.length} · ${stName(filt)}` : `${rows.length} ${m.report.animals_joined ? "animals" : "tracks"}`;
     table($("#tAn", el), [
       {key: "track_id", label: "Track", num: true, render: a => html`<b class="mono">T${a.track_id}</b>`},
       {key: "species", label: "Species", render: a => spTag(a.species)},
@@ -270,11 +272,16 @@ MISSION_TABS.map = (el, m) => {
   if (!m.map.known) { el.innerHTML = String(html`<div class="empty">No map: this flight has no camera parameters or drone telemetry, so nothing can be placed on the ground.</div>`); return; }
   const species = [...new Set(m.map.points.map(p => p.species))];
   const st = [...new Set(m.map.points.map(p => p.status).filter(s => s && s !== "BASELINE"))];
-  el.innerHTML = String(html`<div class="grid g-21"><div class="card"><div class="card-h"><h2>Where each animal was found</h2><span class="sub">east / north metres from take-off · flat ground, camera pointing down</span></div><div id="mp"></div>
+  el.innerHTML = String(html`<div class="grid g-21"><div class="card"><div class="card-h"><h2>Where each animal was found</h2><span class="sub">east / north metres from take-off · flat ground</span></div><div id="mp"></div><p class="small muted" id="mpImg" style="margin:6px 4px 0"></p>
       ${legendHTML(species.map(s => ({label: spName(s), color: spColor(s)})))}
       <div class="legend">${st.map(s => html`<span><i style="background:transparent;border:2px solid ${stColor(s)};border-radius:50%"></i>${stName(s)}</span>`)}<span><i class="ln" style="background:var(--fg-2)"></i>drone path</span></div></div>
     <div class="card"><div class="card-h"><h2>Animals on the map</h2><span class="sub">${m.map.points.length} points</span></div><div id="mpT"></div></div></div>`);
-  mapView($("#mp", el), {path: m.map.path, points: m.map.points});
+  const mv = mapView($("#mp", el), {path: m.map.path, points: m.map.points});
+  getJSON(`/api/mission/${encodeURIComponent(m.mission_id)}/imagery`).then(r => {
+    if (!r.images || !r.images.length) return;
+    mv.setImages(r.images);
+    const note = $("#mpImg", el); if (note) note.textContent = `Satellite image: ${[...new Set(r.images.map(im => `${im.source} (${im.licence})`))].join("; ")}. The image is not from this flight.`;
+  }).catch(() => {});
   table($("#mpT", el), [
     {key: "track_id", label: "Track", num: true, render: p => html`<b class="mono">T${p.track_id}</b>`},
     {key: "status", label: "Status", render: p => statusTag(p.status || "BASELINE"), sort: p => m.status_order.indexOf(p.status)},
@@ -296,7 +303,7 @@ MISSION_TABS.media = (el, m) => {
   el.innerHTML = String(html`<div class="stack">
     <div class="card"><div class="card-h"><h2>Event clips</h2><span class="sub">the video around each alert · click to play, with the detector's boxes</span></div>
       ${md.clips.length ? html`<div class="gallery">${md.clips.map(clipTile)}</div>` : html`<div class="empty">No event clip in this package.</div>`}</div>
-    <div class="card"><div class="card-h"><h2>Onboard images</h2><span class="sub">taken in flight (vehicle near a herd, AI camera windows) · sent after landing</span></div>
+    <div class="card"><div class="card-h"><h2>Onboard images</h2><span class="sub">taken in flight (vehicle near a herd, second looks, a watched animal, AI camera windows) · sent after landing</span></div>
       ${md.images.filter(x => x.url).length ? html`<div class="gallery">${md.images.map((x, k) => imgTile(x, k, "img"))}</div>` : html`<div class="empty">No onboard image in this flight.</div>`}</div>
     <div class="card"><div class="card-h"><h2>Uncertain detections</h2><span class="sub">frames where the detector was unsure · red box = its guess · for labelling on the Review page</span></div>
       ${md.stills.filter(x => x.url).length ? html`<div class="gallery">${md.stills.map((x, k) => imgTile(x, k, "unc"))}</div>` : html`<div class="empty">${md.stills.length ? `${md.stills.length} uncertain detections, without images (no video in this flight).` : "No uncertain detection."}</div>`}</div></div>`);
@@ -308,6 +315,94 @@ MISSION_TABS.media = (el, m) => {
     const kind = t.dataset.kind, list = (kind === "img" ? md.images : md.stills).filter(x => x.url);
     const id = (kind === "img" ? md.images : md.stills)[+t.dataset.k].id;
     lightbox(items(kind), list.findIndex(x => x.id === id));
+  });
+};
+
+// what the drone decided on its own, from the flight log (nothing recomputed)
+const STATE_TXT = {PATROL: "Route", FOLLOW_HERD: "Herd", FOLLOW_VEHICLE: "Vehicle", CHECK: "Second look", PHOTO: "10 m photo", RTL: "Return", MANUAL: "Pilot"};
+const STATE_COL = {PATROL: "var(--line-2)", FOLLOW_HERD: "var(--ok)", FOLLOW_VEHICLE: "var(--bad)", CHECK: "var(--info)", PHOTO: "var(--virtual)", RTL: "var(--fg-2)", MANUAL: "var(--warn)"};
+const whyTxt = s => (s || "").replace(/_/g, " ");
+
+function stateStrip(a, end) {
+  const st = a.states.length ? a.states : [{t: 0, state: "PATROL", why: ""}];
+  const T = Math.max(end || 0, st[st.length - 1].t + 1), segs = [];
+  st.forEach((s, k) => { const t1 = k + 1 < st.length ? st[k + 1].t : T; if (t1 > s.t) segs.push({...s, t1}); });
+  const used = [...new Set(segs.map(x => x.state))];
+  return html`<div class="strip" role="img" aria-label="What the drone was doing over the flight">${segs.map(x => html`<i style="left:${x.t / T * 100}%;width:${Math.max(0.15, (x.t1 - x.t) / T * 100)}%;background:${STATE_COL[x.state] || "var(--muted)"}" data-tip="${tipOf`<b>${STATE_TXT[x.state] || x.state}</b> ${fmt.t(x.t)}–${fmt.t(x.t1)}<br>${whyTxt(x.why)}`}"></i>`)}</div>
+    <div class="strip-axis"><span>0:00</span><span>${fmt.t(T / 2)}</span><span>${fmt.t(T)}</span></div>
+    <div class="legend">${used.map(k => html`<span><i style="background:${STATE_COL[k] || "var(--muted)"}"></i>${STATE_TXT[k] || k}</span>`)}</div>`;
+}
+
+MISSION_TABS.auto = (el, m) => {
+  const a = m.flight && m.flight.autonomy;
+  if (!a) { el.innerHTML = String(html`<div class="empty">The drone flew without its own decisions in this flight.</div>`); return; }
+  const p = a.plan;
+  const pics = pur => m.media.images.filter(x => x.url && x.purpose === pur);
+  const herds = a.follows.filter(f => f.kind === "herd"), vehs = a.follows.filter(f => f.kind === "vehicle");
+  const visits = a.watch.reduce((n, w) => n + w.visits.length, 0), photos = a.watch.filter(w => w.photo_t != null).length;
+  const s_ = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  const tile = (x, k, pur) => html`<div class="tile" data-pur="${pur}" data-k="${k}"><div class="ph"><img loading="lazy" src="${x.url}" alt="${x.id}"><span class="badge-t">${fmt.t(x.t)}</span></div>
+      <div class="cap"><span class="t"><span class="mono">${x.id}</span></span><span class="muted">${x.alert || ""}</span></div></div>`;
+  const gallery = (pur, none) => pics(pur).length ? html`<div class="gallery">${pics(pur).map((x, k) => tile(x, k, pur))}</div>` : html`<div class="empty">${none}</div>`;
+  el.innerHTML = String(html`<div class="stack">
+    <div class="kpis">
+      <div class="kpi"><div class="l">Route planned on board</div><div class="v">${fmt.n(p.route_km, 1)}<small>km</small></div><div class="s">${p.targets ?? "–"} points · ${fmt.n(p.herd_time_min, 0)} min kept for herds</div></div>
+      <div class="kpi"><div class="l">Herds followed</div><div class="v">${herds.length}</div><div class="s">${s_(a.spins, "full turn")} · hover ${fmt.dur(a.hover_s)}</div></div>
+      <div class="kpi"><div class="l">Second looks</div><div class="v">${a.candidates.length}</div><div class="s">weak boxes from high up, passed over lower</div></div>
+      <div class="kpi alert"><div class="l">Watched alone</div><div class="v">${a.watch.length}</div><div class="s">${s_(visits, "visit")} · ${s_(photos, "photo")} from 10 m</div></div>
+      <div class="kpi"><div class="l">Herd reactions</div><div class="v">${a.reactions.length}</div><div class="s">${a.reactions.filter(r => r.level === 2).length} ran off · ${s_(vehs.length, "vehicle")} followed</div></div>
+    </div>
+    <div class="card"><div class="card-h"><h2>What the drone was doing</h2><span class="sub">its own decisions over the flight · hover for the reason</span></div>${stateStrip(a, m.report.duration_s)}</div>
+    <div class="card"><div class="card-h"><h2>Herds and vehicles followed</h2><span class="sub">set up clear of the herd, stand-off downwind with the herd in the middle of the picture, quarter arc, hover, one 360° turn where it watched from, then back on the planned line</span></div><div id="aF"></div></div>
+    <div class="grid g2">
+      <div class="card"><div class="card-h"><h2>Second looks</h2><span class="sub">a cluster of weak boxes seen from high up</span></div><div id="aC"></div></div>
+      <div class="card"><div class="card-h"><h2>Herd reactions to the drone</h2><span class="sub">level 1 = walks off or bunches · level 2 = runs off, the drone leaves</span></div><div id="aR"></div></div>
+    </div>
+    ${(a.rejoins || []).length ? html`<div class="card"><div class="card-h"><h2>Back on the planned line</h2><span class="sub">after a follow, a second look or a visit the drone flies back to its route line before the route goes on</span></div><div id="aJ"></div></div>` : ""}
+    <div class="card"><div class="card-h"><h2>Watched alone</h2><span class="sub">a single still animal: back later for INJ2 and INJ3, then a photo from 10 m</span></div><div id="aW"></div>
+      ${gallery("injured", "No image of a watched animal in this flight.")}</div>
+    <div class="card"><div class="card-h"><h2>Second-look images</h2><span class="sub">the frame in which the drone decided to look again</span></div>${gallery("candidate", "No second-look image in this flight.")}</div>
+    ${pics("vehicle_follow").length ? html`<div class="card"><div class="card-h"><h2>Vehicle near a herd</h2><span class="sub">one image every 3 s while following it</span></div>${gallery("vehicle_follow", "")}</div>` : ""}
+  </div>`);
+  table($("#aF", el), [
+    {key: "n", label: "#", num: true}, {key: "kind", label: "What", render: r => html`<span class="pill ${r.kind === "herd" ? "ok" : "bad"}">${r.kind}</span>`},
+    {key: "animals", label: "Animals", num: true, render: r => r.animals ?? "–"},
+    {key: "start_t", label: "From", num: true, render: r => fmt.t(r.start_t)}, {key: "end_t", label: "To", num: true, render: r => fmt.t(r.end_t)},
+    {key: "approach", label: "Way in", nosort: true, render: r => r.kind !== "herd" ? "–" : r.approach && r.approach.length ? html`<span class="pill info">round, ${r.approach.length} point${r.approach.length === 1 ? "" : "s"}</span>` : "straight"},
+    {key: "hover_s", label: "Hover", num: true, render: r => fmt.dur(r.hover_s)},
+    {key: "spin", label: "360° turn", render: r => r.spin === "done" ? html`<span class="pill ok">${fmt.n(r.spin_s, 0)} s</span>` : r.spin === "time" ? html`<span class="pill warn">time out</span>` : "–"},
+    {key: "reactions", label: "Reactions", num: true}, {key: "end_why", label: "Ended", cls: "wrap", render: r => whyTxt(r.end_why)},
+  ], a.follows, {empty: "No herd or vehicle followed."});
+  table($("#aC", el), [
+    {key: "t", label: "Seen", num: true, render: r => fmt.t(r.t)}, {key: "frames", label: "Frames", num: true},
+    {key: "best_conf", label: "Best conf", num: true, render: r => fmt.n(r.best_conf, 2)},
+    {key: "result", label: "Result", cls: "wrap", render: r => html`<span class="pill ${/herd|alone|watch/.test(r.result) ? "ok" : /logged|unsafe/.test(r.result) ? "warn" : "info"}">${whyTxt(r.result)}</span>`},
+  ], a.candidates, {empty: "No second look in this flight."});
+  table($("#aR", el), [
+    {key: "t", label: "Time", num: true, render: r => fmt.t(r.t)}, {key: "level", label: "Level", render: r => html`<span class="pill ${r.level === 2 ? "bad" : "warn"}">${r.level}</span>`},
+    {key: "species", label: "Species", render: r => spTag(r.species)}, {key: "n", label: "Herd", num: true},
+    {key: "speed_mps", label: "Speed", num: true, render: r => fmt.n(r.speed_mps, 1) + " m/s"},
+    {key: "dist_m", label: "Drone", num: true, render: r => `${fmt.n(r.dist_m, 0)} m away · ${fmt.n(r.agl_m, 0)} m up`},
+    {key: "by", label: "Seen from", render: r => r.by === "boxes" ? "boxes (left the picture)" : r.bunched ? "bunching" : r.by ? "tracked animals" : "-"},
+  ], a.reactions, {empty: "No herd reacted to the drone."});
+  if ($("#aJ", el)) table($("#aJ", el), [
+    {key: "t", label: "From", num: true, render: r => fmt.t(r.t)}, {key: "why", label: "After", cls: "wrap", render: r => whyTxt(r.why)},
+    {key: "off_line_m", label: "Off the line", num: true, render: r => fmt.n(r.off_line_m, 0) + " m"},
+    {key: "end_t", label: "On the line", num: true, render: r => r.end_t == null ? "–" : fmt.t(r.end_t)},
+    {key: "result", label: "Result", render: r => html`<span class="pill ${r.result === "on the line" ? "ok" : "warn"}">${r.result || "ended before the line"}</span>`},
+  ], a.rejoins, {empty: ""});
+  table($("#aW", el), [
+    {key: "id", label: "#", num: true}, {key: "species", label: "Species", render: r => spTag(r.species)},
+    {key: "t1", label: "First seen", num: true, render: r => fmt.t(r.t1)},
+    {key: "stage", label: "Stage", render: r => html`<span class="pill ${r.stage >= 3 ? "bad" : r.stage === 2 ? "warn" : "info"}">INJ${r.stage}</span>`},
+    {key: "visits", label: "Visits", cls: "wrap", nosort: true, render: r => r.visits.length ? r.visits.map(v => `${fmt.t(v.t)} ${v.result}${v.d_m != null ? ` (${fmt.n(v.d_m, 0)} m)` : ""}`).join(" · ") : "–"},
+    {key: "photo_t", label: "10 m photo", num: true, render: r => r.photo_t == null ? "–" : fmt.t(r.photo_t)},
+    {key: "state", label: "State"},
+  ], a.watch, {empty: "No single animal was put on the watch list."});
+  $$(".tile[data-pur]", el).forEach(t => t.onclick = () => {
+    const list = pics(t.dataset.pur);
+    lightbox(list.map(x => ({url: x.url, title: `${x.id} · ${x.purpose.replace(/_/g, " ")}`, sub: x.alert || "", boxes: [],
+      info: [["mission time", fmt.t(x.t)], ["flight", m.mission_id]]})), +t.dataset.k);
   });
 };
 

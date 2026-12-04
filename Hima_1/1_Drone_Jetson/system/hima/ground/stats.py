@@ -11,6 +11,9 @@ from typing import Any
 
 CENSUS_NOTE = ("Counts are tracks (tracker ids) per mission, not individual animals: the same animal "
                "in two missions, or under two ids in one mission, is counted twice.")
+ANIMALS_NOTE = ("Counts are animals: the tracker ids of one animal are joined (identity rules). An animal lost from "
+                "view and found again far away may still be counted twice, and the same animal in two missions is "
+                "counted twice.")
 
 
 def _add(total: Counter[str], part: dict[str, int]) -> None:

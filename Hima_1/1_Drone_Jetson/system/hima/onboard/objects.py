@@ -10,7 +10,8 @@ Every [objects].every_s of mission time the general model (COCO, yolo26s @1280) 
     a new alert waits cooldown_s; an alert held by the cooldown stays pending while its run lasts.
   - PERSON and DOG are recorded in the flight log only: every one we checked was false.
 Message: "HIMA A<seq> VEHICLE @<t>" (+ " x<n>" for several), one STATUSTEXT, MAV_SEVERITY_CRITICAL.
-The frame with the boxes drawn is kept (JPEG) for the package: the image reaches the ground after landing.
+The frame with the vehicle boxes and our animal boxes drawn is kept (JPEG) for the package: the image reaches the
+ground after landing.
 """
 from __future__ import annotations
 
@@ -81,16 +82,19 @@ class ObjectAlert:
 
 
 def draw_boxes(image: np.ndarray, animals: list[dict[str, Any]], objects: list[ObjectBox]) -> np.ndarray:
-    """Copy of the frame with our model's animal boxes (green, track id + species) and the object boxes
-    (red, class + confidence)."""
+    """Copy of the frame with our model's animal boxes (green, track id + species) and the object boxes kept by the
+    overlap rule (red, class + confidence)."""
     out = image.copy()
     for d in animals:
         x0, y0, x1, y1 = (int(round(v)) for v in _xyxy(d["bbox_xywh_px"]))
         cv2.rectangle(out, (x0, y0), (x1, y1), (60, 200, 60), 2)
         sp = "oryx" if d["species"] == "arabian_oryx" else "gazelle"
-        cv2.putText(out, f"T{d['track_id']} {sp}", (x0, max(12, y0 - 4)), cv2.FONT_HERSHEY_SIMPLEX, 0.5,
+        label = sp if d.get("track_id") is None else f"T{d['track_id']} {sp}"
+        cv2.putText(out, label, (x0, max(12, y0 - 4)), cv2.FONT_HERSHEY_SIMPLEX, 0.5,
                     (60, 200, 60), 1, cv2.LINE_AA)
     for o in objects:
+        if not o.kept:                       # dropped by the overlap rule: it is one of our animals, drawn green
+            continue
         x0, y0, x1, y1 = (int(round(v)) for v in _xyxy(o.bbox_xywh_px))
         cv2.rectangle(out, (x0, y0), (x1, y1), (40, 40, 230), 2)
         cv2.putText(out, f"{o.cls} {o.conf:.2f}", (x0, max(12, y0 - 4)), cv2.FONT_HERSHEY_SIMPLEX, 0.5,
@@ -182,7 +186,10 @@ class ObjectWatch:
         text = f"HIMA A{seq} VEHICLE @{t:.0f}" + (f" x{len(vehicles)}" if len(vehicles) > 1 else "")
         if len(text.encode("ascii")) > self.cfg.alerts.max_message_bytes:
             raise ValueError(f"object alert is longer than {self.cfg.alerts.max_message_bytes} bytes: {text!r}")
-        img = jpeg(draw_boxes(image, animals, boxes), self.cfg.triage.jpeg_quality)
+        # the alert's image shows the vehicles and our animals: a PERSON / DOG box never alerts, and on a simulated
+        # flight the general model's "dog" boxes were the oryx our model missed in that one frame
+        img = jpeg(draw_boxes(image, animals, [b for b in boxes if b.group in ALERT_GROUPS]),
+                   self.cfg.triage.jpeg_quality)
         a = ObjectAlert(seq, t, "VEHICLE", len(vehicles), tuple(vehicles), self._run_start, VEHICLE_PRIORITY,
                         MAV_SEVERITY_CRITICAL, text, img)
         self._run_alerted = True

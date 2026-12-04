@@ -59,6 +59,7 @@ from hima.onboard.ai import AiGateway, flight_models, ollama_generate, prepare_f
 from hima.onboard.flight import OnboardFlight
 from hima.onboard.packager import build_package
 from hima.onboard.rawlog import PACKAGE_FILE as RAW_PACKAGE_FILE, RawLog, boxes as raw_boxes
+from hima.onboard.search_rate import SearchRate
 from hima.sources.camera import Camera, CameraError
 from hima.sources.recorder import FlightMissionRecorder
 from hima.sources.video import _detections, check_class_names, model_imgsz, weights_path
@@ -441,13 +442,24 @@ def fly(cfg: Config, *, out: str | Path | None = None, url: str | None = None, b
             return {"ok": False, "checks": [asdict(c) for c in checks], "autonomy": auto.summary()}
 
         # warm-up: the first YOLO call is slow (4 s); do it on the ground, not over the first animal
-        imgsz = model_imgsz(cfg, cam.width_px)
+        imgsz = model_imgsz(cfg, cam.width_px)                                      # low, over a herd
+        imgsz_hi = model_imgsz(cfg, cam.width_px, cfg.detector.upscale_above_m)     # searching high
         _, _, img0 = cam.latest()
         t0 = time.perf_counter()
-        animal.predict(img0, imgsz=imgsz, conf=cfg.detector.conf, verbose=False)
+        for s in sorted({imgsz, imgsz_hi}):
+            animal.predict(img0, imgsz=s, conf=cfg.detector.conf, verbose=False)
         general.predict(img0, imgsz=cfg.objects.imgsz, verbose=False)
         warm_s = time.perf_counter() - t0
         log(f"YOLO warm-up {warm_s:.1f} s")
+        # the search needs >= min_search_fps; the largest enlargement this computer allows
+        rate = SearchRate(cfg, cam.width_px)
+        if len(rate.ladder) > 1:
+            pk = rate.pick(lambda sz: animal.predict(img0, imgsz=sz, conf=cfg.detector.conf, verbose=False))
+            imgsz_hi = rate.imgsz
+            tried = ", ".join(f"x{x['upscale']:g} {x['model_fps']:.1f}/s" for x in pk["tried"])
+            log(f"search frame: x{rate.upscale:g} (imgsz {imgsz_hi}); model speed {tried}"
+                + ("" if pk["ok"] else f"; WARNING: below {rate.min_fps:g} frames/s even without enlargement, "
+                   f"the candidate rule will miss animals"))
 
         ai = prep = release = None
         fmodels = flight_models(cfg, use_llm, use_vlm)
@@ -474,7 +486,7 @@ def fly(cfg: Config, *, out: str | Path | None = None, url: str | None = None, b
             log(f"ARMED, mode {reader.mode}: recording")
 
         run = _fly_loop(cfg, cam, reader, animal, general, ai, use_llm, use_vlm, out, wait_arm, max_frames,
-                        stop, wname, imgsz, log, auto)
+                        stop, wname, imgsz, log, auto, imgsz_hi, rate)
         cam.close()
         if prep is not None:
             release = release_flight_models(cfg, fmodels)
@@ -491,18 +503,22 @@ def fly(cfg: Config, *, out: str | Path | None = None, url: str | None = None, b
 
 
 def _fly_loop(cfg, cam, reader, animal, general, ai, use_llm, use_vlm, out: Path, wait_arm: bool,
-              max_frames, stop: StopFlag, wname: str, imgsz: int, log, auto: FlightAutonomy | None = None
+              max_frames, stop: StopFlag, wname: str, imgsz: int, log, auto: FlightAutonomy | None = None,
+              imgsz_hi: int | None = None, search_rate: SearchRate | None = None
               ) -> dict[str, Any]:
     names = dict(animal.names)
     w, h = cam.width_px, cam.height_px
     stamp = datetime.now(timezone.utc)
     rec = FlightMissionRecorder(
         mission_id=f"flight-{stamp.strftime('%Y%m%dT%H%M%SZ')}", source="real",
-        camera={"width_px": w, "height_px": h, "hfov_deg": cfg.camera.hfov_deg, "mount": "nadir",
+        camera={"width_px": w, "height_px": h, "hfov_deg": cfg.camera.hfov_deg,
+                "mount": "tilted" if cfg.camera.tilt_deg else "nadir", "tilt_deg": cfg.camera.tilt_deg,
                 "params_known": True},
         detector={"weights": wname, "class_map": dict(cfg.detector.class_map), "conf": cfg.detector.conf,
-                  "tracker": cfg.detector.tracker, "imgsz": imgsz},
-        geometry_assumptions=("flat_ground", "nadir_camera"), created_at=stamp)
+                  "tracker": cfg.detector.tracker, "imgsz": imgsz,
+                  "imgsz_search": imgsz_hi or imgsz, "search_above_m": cfg.detector.upscale_above_m},
+        geometry_assumptions=("flat_ground", "tilted_camera" if cfg.camera.tilt_deg else "nadir_camera"),
+        created_at=stamp)
     if reader.home is not None:            # the origin of x_m / y_m: GPS position of each animal found
         rec.meta["home"] = {"lat_deg": float(reader.home[0]), "lon_deg": float(reader.home[1])}
     flight = OnboardFlight(rec.meta, cfg, general_model=general, ai=ai, periodic=True,
@@ -681,13 +697,21 @@ def _fly_loop(cfg, cam, reader, animal, general, ai, use_llm, use_vlm, out: Path
             last_t = t
             try:
                 res = animal.track(image, persist=True, conf=cfg.detector.conf, tracker=cfg.detector.tracker,
-                                   imgsz=imgsz, verbose=False)[0]
+                                   imgsz=(imgsz_hi or imgsz) if pose.agl_m >= cfg.detector.upscale_above_m else imgsz,
+                                   verbose=False)[0]
                 dets = _detections(res, names)
                 rec.add_frame(t, {"x_m": pose.x_m, "y_m": pose.y_m, "agl_m": pose.agl_m,
                                   "heading_deg": pose.heading_deg}, dets)
                 raw_frame(t, pose, "analysed", dets)
                 if writer is not None:
                     writer.write(image)                     # video frame k = session frame k (package)
+                if search_rate is not None:
+                    ch = search_rate.frame(pose.agl_m >= cfg.detector.upscale_above_m)
+                    if ch is not None:
+                        imgsz_hi = ch["imgsz"]
+                        log(f"  search only {ch['fps']:.1f} frames/s: enlargement down to x{ch['upscale']:g} "
+                            f"(imgsz {imgsz_hi})")
+                        tell(f"HIMA SEARCH {ch['fps']:.1f}FPS X{ch['upscale']:g}")
                 c1 = time.perf_counter()
                 flight.push(rec.frames[-1], image)
                 raw_objects()
@@ -701,7 +725,7 @@ def _fly_loop(cfg, cam, reader, animal, general, ai, use_llm, use_vlm, out: Path
             c2 = time.perf_counter()
             if auto is not None:
                 try:
-                    steer(auto.frame(t, pose, image, flight, rec.meta["camera"]))
+                    steer(auto.frame(t, pose, image, flight, rec.meta["camera"], dets))
                 except Exception as e:                      # noqa: BLE001 - ArduPilot flies the route on its own
                     counts["frame_errors"] += 1
                     if counts["frame_errors"] <= 3:
@@ -734,7 +758,8 @@ def _fly_loop(cfg, cam, reader, animal, general, ai, use_llm, use_vlm, out: Path
             "camera": {"device": cam.device, "width_px": w, "height_px": h, "frames_read": cam.frames_read,
                        "frames_taken": cam.taken, "source_fps": cam.source_fps},
             "link": reader.state(), "autonomy": auto.summary() if auto is not None else None,
-            "vehicle_photos": auto.photos.package_images() if auto is not None else []}
+            "search_rate": search_rate.summary() if search_rate is not None else None,
+            "vehicle_photos": auto.package_images() if auto is not None else []}
 
 
 def _landing(cfg: Config, out: Path, run: dict[str, Any], checks: list[Check], use_llm: bool, use_vlm: bool,
@@ -776,9 +801,12 @@ def _landing(cfg: Config, out: Path, run: dict[str, Any], checks: list[Check], u
         "models": models, "checks": [asdict(c) for c in checks],
         "frames": len(doc["frames"]), "mission_s": doc["frames"][-1]["t"], "wall_s": round(run["wall_s"], 2),
         "camera": run["camera"], "counts": run["counts"], "frame_errors": run["errors"],
+        "search_rate": run.get("search_rate"),
         "no_position": run["no_position"].short(),
         "raw_flight": {**run["raw"].summary(), "package_file": RAW_PACKAGE_FILE},
-        "vehicle_photos": len(run.get("vehicle_photos") or []),
+        "vehicle_photos": sum(1 for x in run.get("vehicle_photos") or [] if x["purpose"] == "vehicle_follow"),
+        "autonomy_photos": {k: sum(1 for x in run.get("vehicle_photos") or [] if x["purpose"] == k)
+                            for k in ("vehicle_follow", "candidate", "injured")},
         "timing": {k: dist(v) for k, v in tm.items()},
         "autonomy": run.get("autonomy"),
         "alerts": [a.text for a in fl.alerts], "vehicle_alerts": [a.text for a in fl.object_alerts],

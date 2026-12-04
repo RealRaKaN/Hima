@@ -20,6 +20,12 @@ function of the summary, so the station can show the same incident titles the mo
              follow-up topics: the report may recommend only these, and only in incidents (the no-advice rule holds everywhere else).
   closing    calm or not, and the limits: counts are minimums, animals under cover may be missed.
 
+Counts ("it shows 56 tracks but not the animals"): with detail.animals_joined (an analysis
+made with the identity rules) a group's counts are its ANIMALS: the facts say "animals" / "largest_herd" and
+the report "a herd of 6 Arabian oryx"; the summary gives how many animals of each species. Without it (an analysis
+from before one animal can have many tracker ids) the counts stay "at least N", the most seen in one frame:
+"at_least" / "largest_at_least".
+
 Numbers: distances are rounded (about_m: 10 m under 100 m, 50 m under 1 km, 100 m above), minutes to whole minutes,
 counts are "at least N" (report_facts seen_together). Keys keep their unit (_m, _km, _min) for the gate.
 """
@@ -57,7 +63,12 @@ def species_word(sp: str) -> str:
     return SPECIES_WORDS.get(sp, sp)
 
 
+_EXACT = False                                          # set by story() for one call: groups count animals
+
+
 def _at_least(g: dict[str, Any]) -> dict[str, int]:
+    if _EXACT:
+        return {species_word(sp): n for sp, n in sorted(g["by_species"].items(), key=lambda kv: (-kv[1], kv[0]))}
     tog = g.get("seen_together") or {}
     order = sorted(g["by_species"], key=lambda sp: (-tog.get(sp, 1), sp))
     return {species_word(sp): max(1, tog.get(sp, 1)) for sp in order}
@@ -70,7 +81,8 @@ def herd_words(at_least: dict[str, int]) -> str:
     if len(items) == 1 and items[0][1] == 1:
         return f"a single {items[0][0]}"
     parts = [f"{n} {sp}" for sp, n in items]
-    return ("a mixed herd of at least " if len(items) > 1 else "a herd of at least ") + " and ".join(parts)
+    least = "" if _EXACT else "at least "
+    return (f"a mixed herd of {least}" if len(items) > 1 else f"a herd of {least}") + " and ".join(parts)
 
 
 def _place(dist_m: int | None, direction: str | None) -> str:
@@ -122,7 +134,32 @@ def _title(statuses: set[str], at_least: dict[str, int] | None, vehicle: dict[st
             "PROXIMITY_PACING_ALERTNESS": f"{sp[0].upper()}{sp[1:]} alert with the drone close"}[top]
 
 
+_RENAME = {"at_least": "animals", "largest_at_least": "largest_herd", "counts_are_minimums": "counts_are_estimates"}
+
+
+def _renamed(node: Any) -> Any:
+    if isinstance(node, dict):
+        return {_RENAME.get(k, k): _renamed(v) for k, v in node.items()}
+    if isinstance(node, list):
+        return [_renamed(v) for v in node]
+    return node
+
+
 def story(summary: dict[str, Any]) -> dict[str, Any]:
+    global _EXACT
+    _EXACT = bool(summary["detail"].get("animals_joined"))
+    try:
+        st = _story(summary)
+    finally:
+        exact, _EXACT = _EXACT, False
+    if not exact:
+        return st
+    for part in [st["summary"], st["closing"], *st["stages"], *st["incidents"]]:
+        part["facts"] = _renamed(part["facts"])
+    return st
+
+
+def _story(summary: dict[str, Any]) -> dict[str, Any]:
     d = summary["detail"]
     groups = d["groups"]
     route = d.get("route") or {}
@@ -205,7 +242,8 @@ def story(summary: dict[str, Any]) -> dict[str, Any]:
             single(run[0])
         else:
             sp = sorted({s for g in run for s in g["by_species"]})
-            largest = max(n for g in run for n in _at_least(g).values())
+            largest = (max(sum(g["by_species"].values()) for g in run) if _EXACT else   # animals in one herd
+                       max(n for g in run for n in _at_least(g).values()))
             facts = {"leg": leg(run[0]), "from_min": _min(run[0]["first_seen_min"]),
                      "to_min": _min(max(g["last_seen_min"] for g in run)), "calm_places": len(run),
                      "direction": run[0]["direction_from_launch"],
@@ -268,7 +306,10 @@ def story(summary: dict[str, Any]) -> dict[str, Any]:
         gs = [g for g in groups if g["by_species"].get(sp)]
         if gs:
             by_sp.append({"species": species_word(sp), "places": len(gs),
-                          "largest_at_least": max((g.get("seen_together") or {}).get(sp, 1) for g in gs)})
+                          "largest_at_least": max(g["by_species"][sp] if _EXACT else
+                                                  (g.get("seen_together") or {}).get(sp, 1) for g in gs)})
+            if _EXACT:
+                by_sp[-1]["animals"] = sum(g["by_species"][sp] for g in gs)
     fl = d.get("flight") or {}
     all_alert = sorted({st for g in groups for st in g["statuses"] if st in PRIORITY})
     all_notable = sorted({st for g in groups for st in g["statuses"] if st in NOTABLE})
@@ -278,6 +319,7 @@ def story(summary: dict[str, Any]) -> dict[str, Any]:
             "altitude_m": route.get("altitude_m"), "farthest_m": about_m(route.get("farthest_m")),
             "farthest_direction": route.get("farthest_direction"),
             "places_with_animals": len(groups), "species": by_sp,
+            **({"animals_seen": sum(g["tracks"] for g in groups)} if _EXACT else {}),
             "incidents": [{"title": i["facts"]["title"], "at_min": i["facts"]["at_min"]} for i in incidents],
             "incidents_count": len(incidents), "nothing_unusual": d["nothing_unusual"],
             "vehicles_known": d["vehicles_known"], "metrics_known": summary["metrics_known"]}

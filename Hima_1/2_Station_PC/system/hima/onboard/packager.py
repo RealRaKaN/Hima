@@ -11,6 +11,8 @@ Layout of <out>/<mission_id>/:
                         priority 1, camera-window images priority 2 (images reach the ground after landing)
   no_position/np-NNN.jpg      images saved without a position from the Pixhawk, priority 1
   vehicle_follow/vf-NNN.jpg   one image every 3 s while following a vehicle near a herd, priority 0
+  candidates/cd-NNN.jpg       the frame in which a candidate (weak boxes from high up) was decided, priority 1
+  injured/inj-NNN.jpg         a watched animal at INJ2 / INJ3 and the 10 m photo, priority 0
   raw_flight.jsonl.gz         the raw flight file, no analysis (extras["raw_flight"]), priority 0
   no_position_analysis.json   the analysis without a position (extras["no_position_analysis"]), priority 0
 
@@ -48,8 +50,10 @@ REPORT_FILE = "report.json"
 FLIGHT_LOG_FILE = "flight_log.json"
 RAW_FLIGHT_FILE = "raw_flight.jsonl.gz"
 NO_POSITION_FILE = "no_position_analysis.json"
-IMAGE_PRIORITY = {"vehicle_follow": 0, "vehicle_alert": 1, "no_position": 1, "window": 2}
-IMAGE_FOLDER = {"no_position": ("np", "no_position"), "vehicle_follow": ("vf", "vehicle_follow")}
+IMAGE_PRIORITY = {"vehicle_follow": 0, "injured": 0, "vehicle_alert": 1, "no_position": 1, "candidate": 1, "window": 2}
+IMAGE_FOLDER = {"no_position": ("np", "no_position"), "vehicle_follow": ("vf", "vehicle_follow"),
+                "candidate": ("cd", "candidates"), "injured": ("inj", "injured")}
+NEVER_DROPPED_IMAGES = {p for p, v in IMAGE_PRIORITY.items() if v == 0}
 
 
 def tracker_new_track_thresh(tracker: str) -> tuple[float | None, str | None]:
@@ -111,7 +115,7 @@ def _extras(extras: dict[str, Any], tmp: Path, frames: list[dict[str, Any]]) -> 
                     "t_start": frames[0]["t"], "t_end": frames[-1]["t"], "track_ids": [],
                     "file": _file(tmp, NO_POSITION_FILE)})
     imgs = extras.get("images") or []
-    counter = {"img": 0, "np": 0, "vf": 0}
+    counter = {"img": 0, "np": 0, "vf": 0, "cd": 0, "inj": 0}
     for im in sorted(imgs, key=lambda i: (i["t"], i["purpose"])):
         # no-position images have their own folder: frames saved while the Pixhawk gave no position
         pre, folder = IMAGE_FOLDER.get(im["purpose"], ("img", "images"))
@@ -126,7 +130,9 @@ def _extras(extras: dict[str, Any], tmp: Path, frames: list[dict[str, Any]]) -> 
         why = {"vehicle_alert": lambda: "vehicle alert " + im["alert"],
                "window": lambda: f"camera window {im['window']} image (shown to the AI) for {im['alert']}",
                "no_position": lambda: "camera image without a position from the Pixhawk: " + im["alert"],
-               "vehicle_follow": lambda: "camera image while " + im["alert"]}[im["purpose"]]()
+               "vehicle_follow": lambda: "camera image while " + im["alert"],
+               "candidate": lambda: "camera image when " + im["alert"],
+               "injured": lambda: "camera image of " + im["alert"]}[im["purpose"]]()
         out.append({"id": f"{pre}-{n:03d}", "kind": "flight_image", "priority": IMAGE_PRIORITY[im["purpose"]],
                     "reason": why, "state": "stored", "t_start": im["t"], "t_end": im["t"],
                     "track_ids": sorted(set(im.get("track_ids") or [])), "purpose": im["purpose"],

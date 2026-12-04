@@ -63,7 +63,8 @@ def budget(cfg: Config) -> Budget:
     herd = cruise * cfg.planner.herd_share
     patrol = cruise - herd
     route = patrol * v.cruise_speed_mps
-    swath = 2 * v.patrol_alt_m * math.tan(math.radians(cfg.camera.hfov_deg) / 2)
+    # ground width at the image centre; a tilted camera sees it from patrol_alt / cos(tilt) away
+    swath = 2 * v.patrol_alt_m / math.cos(math.radians(cfg.camera.tilt_deg)) * math.tan(math.radians(cfg.camera.hfov_deg) / 2)
     return Budget(usable, hover, cruise, herd, patrol, route, route / 2, swath)
 
 

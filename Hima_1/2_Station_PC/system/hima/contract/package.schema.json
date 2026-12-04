@@ -200,9 +200,9 @@
           "unevaluatedProperties": false,
           "required": ["purpose", "sample_t", "alert", "window"],
           "properties": {
-            "kind": { "const": "flight_image", "description": "A frame taken onboard with the boxes drawn (vehicle alert image, or an image shown to the AI in a camera window). Sent to the ground only after landing. Purpose no_position = a camera image saved while the Pixhawk gave no position (folder no_position/). Purpose vehicle_follow = one camera image every 3 s while following a vehicle near a herd (folder vehicle_follow/, priority 0: never dropped)." },
+            "kind": { "const": "flight_image", "description": "A frame taken onboard with the boxes drawn (vehicle alert image, or an image shown to the AI in a camera window). Sent to the ground only after landing. Purpose no_position = a camera image saved while the Pixhawk gave no position (folder no_position/). Purpose vehicle_follow = one camera image every 3 s while following a vehicle near a herd (folder vehicle_follow/, priority 0: never dropped). Purpose candidate = the frame in which a candidate was decided (folder candidates/, priority 1); purpose injured = a watched animal at INJ2 / INJ3 and the 10 m photo (folder injured/, priority 0)." },
             "priority": { "type": "integer", "minimum": 0, "maximum": 3 },
-            "purpose": { "enum": ["vehicle_alert", "window", "no_position", "vehicle_follow"] },
+            "purpose": { "enum": ["vehicle_alert", "window", "no_position", "vehicle_follow", "candidate", "injured"] },
             "sample_t": { "$ref": "#/$defs/nonneg" },
             "alert": { "type": "string", "minLength": 1 },
             "window": { "type": ["integer", "null"], "minimum": 1 }

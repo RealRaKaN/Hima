@@ -18,11 +18,11 @@ from hima.contract.package import MANIFEST, sha256_file
 from hima.ground.archive import INDEX, check_package, load_index
 from hima.ground.compare import MIN_RATE_S, choices, compare, label, status_order, trend
 from hima.ground.demo import demo_id, demo_ids
-from hima.ground.mission import (animals_rows, findings_rows, flight_event_rows, flight_image_rows, flight_log,
+from hima.ground.mission import (animals_rows, autonomy_view, findings_rows, flight_event_rows, flight_image_rows, flight_log,
                                  media_rows, mission_files, movement_rows, window_rows)
 from hima.ground.review import LABEL_NOTE, review_items
 from hima.onboard.report_story import story
-from hima.ground.stats import CENSUS_NOTE, mission_stats
+from hima.ground.stats import ANIMALS_NOTE, CENSUS_NOTE, mission_stats
 
 MAX_PATH_POINTS = 1500
 MAX_COMPARE = 6
@@ -102,6 +102,7 @@ def _row(m: dict[str, Any], virtual: set[str], problems: dict[str, list[str]]) -
     return {"mission_id": m["mission_id"], "label": label([m], "flight", m["mission_id"]),
             "flight_date": m["flight_date"], "source": m["source"], "virtual": m["mission_id"] in virtual,
             "duration_s": m["duration_s"], "tracks": m["tracks_seen"], "tracks_by_species": m["tracks_by_species"],
+            "animals_joined": bool(m.get("animals_joined")),
             "alert_tracks": len(m["alert_track_ids"]), "statuses": m["statuses"],
             "uncertain": sum(m["uncertain"].values()), "uncertain_with_image": m["uncertain_with_image"],
             "clips": m.get("clips", {}), "report_source": m["report_source"], "headline": m["report_headline"],
@@ -133,6 +134,7 @@ def overview(archive: Path, include_virtual: bool | None = None, start: str | No
         "totals": None if s is None else {k: s[k] for k in ("missions", "flight_s", "tracks", "tracks_by_species",
                                                            "alert_tracks", "statuses", "events", "uncertain",
                                                            "uncertain_with_image", "report_sources")},
+        "animals_joined": bool(counted) and all(m.get("animals_joined") for m in counted),
         "status_order": status_order(s["statuses"]) if s else [],
         "trend": trend(counted) if counted else {"species": [], "days": []},
     }
@@ -215,6 +217,48 @@ def _map(doc: dict[str, Any], log: dict[str, Any] | None) -> dict[str, Any]:
             "home": home if isinstance(home, list) and len(home) == 2 else None}
 
 
+_MAP_IMAGES: OrderedDict[tuple[str, str], list[dict[str, Any]]] = OrderedDict()
+_MAP_IMAGES_LOCK = threading.Lock()
+
+
+def map_images(archive: Path, mid: str, imagery_dir: Path) -> dict[str, Any]:
+    """The station's satellite images under a flight's map: each stored image cut to the flight's area (the drone
+    path from take-off plus a margin), with its corners in the map's own east / north metres from take-off."""
+    from hima.ground.imagery import images_for
+    from hima.telemetry.geo import to_latlon, to_local
+    f, doc, _ = session_for(archive, mid)
+    try:
+        log = flight_log(f["folder"], f["manifest"])
+    except (OSError, ValueError):
+        log = None
+    home = ((log or {}).get("telemetry") or {}).get("home") or ((doc or {}).get("meta") or {}).get("home")
+    if isinstance(home, dict):
+        home = [home.get("lat_deg"), home.get("lon_deg")]
+    if not doc or not isinstance(home, list) or len(home) != 2 or None in home or not imagery_dir.is_dir():
+        return {"images": [], "why": "no take-off position or no imagery folder"}
+    key = (str(archive), mid)
+    with _MAP_IMAGES_LOCK:
+        if key in _MAP_IMAGES:
+            return {"images": _MAP_IMAGES[key]}
+    xs = [fr["drone"]["x_m"] for fr in doc["frames"]] or [0.0]
+    ys = [fr["drone"]["y_m"] for fr in doc["frames"]] or [0.0]
+    m = max(500.0, 0.25 * max(max(xs) - min(xs), max(ys) - min(ys)))
+    s, w = to_latlon(min(xs) - m, min(ys) - m, home[0], home[1])
+    n, e = to_latlon(max(xs) + m, max(ys) + m, home[0], home[1])
+    out = []
+    for im in images_for(imagery_dir, (s, w, n, e), max_px=2400, quality=80):
+        b = im["bounds"]                                    # [south, west, north, east] degrees
+        x0, y0 = to_local(b[0], b[1], home[0], home[1])
+        x1, y1 = to_local(b[2], b[3], home[0], home[1])
+        out.append({"name": im["name"], "source": im["source"], "licence": im["licence"], "src": im["src"],
+                    "x0_m": round(x0, 1), "y0_m": round(y0, 1), "x1_m": round(x1, 1), "y1_m": round(y1, 1)})
+    with _MAP_IMAGES_LOCK:
+        _MAP_IMAGES[key] = out
+        while len(_MAP_IMAGES) > 8:
+            _MAP_IMAGES.popitem(last=False)
+    return {"images": out}
+
+
 def _boxes_for_alert(log: dict[str, Any] | None, alert: str | None) -> list[dict[str, Any]]:
     if not log or not alert:
         return []
@@ -236,6 +280,8 @@ def mission(archive: Path, mid: str) -> dict[str, Any]:
     except (OSError, ValueError) as e:
         log_error = f"{type(e).__name__}: {e}"
     extra = {a["track_id"]: a for a in (doc["analysis"]["animals"] if doc and doc.get("analysis") else [])}
+    ident = (doc.get("analysis") or {}).get("identity") if doc else None
+    joined = bool(ident or (sm.get("detail") or {}).get("animals_joined") or entry.get("animals_joined"))
     animals = []
     for a in animals_rows(rep):
         x = extra.get(a["track_id"], {})
@@ -274,7 +320,8 @@ def mission(archive: Path, mid: str) -> dict[str, Any]:
                   "preflight": (log.get("flight") or {}).get("preflight") or [],
                   "periodic": [{"n": p["n"], "t": p["t"], "kind": p["kind"], "text": p["text"]}
                                for p in (log.get("periodic") or {}).get("results", [])],
-                  "dwell": (log.get("dwell") or {}).get("alerts", [])}
+                  "dwell": (log.get("dwell") or {}).get("alerts", []),
+                  "autonomy": autonomy_view(log)}
     kinds: dict[str, int] = {}
     for it in man["items"]:
         kinds[it["kind"]] = kinds.get(it["kind"], 0) + 1
@@ -294,7 +341,8 @@ def mission(archive: Path, mid: str) -> dict[str, Any]:
                    "findings": findings_rows(rep), "gate": rep.get("gate"), "judge": _judge(rep),
                    "duration_s": sm["duration_s"], "tracks_seen": sm["tracks_seen"],
                    "tracks_by_species": sm["tracks_by_species"], "alert_track_ids": sm["alert_track_ids"],
-                   "metrics_known": sm["metrics_known"]},
+                   "metrics_known": sm["metrics_known"], "animals_joined": joined,
+                   "tracker_ids": (ident or {}).get("tracker_ids")},
         "animals": animals, "status_order": list(STATUSES), "events": events, "herd": herd,
         "map": _map(doc, log) if doc else {"known": False},
         "session_error": session_error, "log_error": log_error,
@@ -303,7 +351,7 @@ def mission(archive: Path, mid: str) -> dict[str, Any]:
                   "clips": clips, "stills": stills, "images": images},
         "flight": flight, "package": {"items": kinds, "budget": man.get("budget"), "created_at": man["created_at"],
                                       "files": files},
-        "census_note": CENSUS_NOTE,
+        "census_note": ANIMALS_NOTE if joined else CENSUS_NOTE,
     }
 
 

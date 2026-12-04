@@ -44,10 +44,14 @@ def weights_path(cfg: Config, override: str | None = None) -> Path:
     return p
 
 
-def model_imgsz(cfg: Config, frame_width_px: int) -> int:
-    """Model input size: [detector].imgsz, or with 0 the frame's own width rounded up to a multiple of 32
-    (the frame is not shrunk)."""
-    return cfg.detector.imgsz or -(-int(frame_width_px) // 32) * 32
+def model_imgsz(cfg: Config, frame_width_px: int, agl_m: float | None = None) -> int:
+    """Model input size: [detector].imgsz, or with 0 the frame's own width rounded up to a multiple of 32 (the frame
+    is never shrunk). Searching high (agl_m >= [detector].upscale_above_m) the frame is enlarged by
+    [detector].upscale: the model finds small animals better. No height (a video file): not enlarged."""
+    if cfg.detector.imgsz:
+        return cfg.detector.imgsz
+    k = cfg.detector.upscale if agl_m is not None and agl_m >= cfg.detector.upscale_above_m else 1.0
+    return -(-int(round(frame_width_px * k)) // 32) * 32
 
 
 def check_class_names(names: dict[int, str], class_map: dict[str, str]) -> None:

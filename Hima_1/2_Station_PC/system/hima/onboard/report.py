@@ -106,9 +106,9 @@ def _r1(x: float | None) -> float | None:
 
 def mission_summary(doc: dict[str, Any], analysis: dict[str, Any], flight_log: dict[str, Any] | None = None,
                     link_m: float | None = None, near_m: float | None = None,
-                    close_m: float | None = None) -> dict[str, Any]:
+                    close_m: float | None = None, join: bool = True) -> dict[str, Any]:
     """The facts the report may use. With link_m: also "detail" (report_facts.detail; flight_log optional; near_m /
-    close_m = [behaviour].vehicle_near_herd_m / vehicle_close_m)."""
+    close_m = [behaviour].vehicle_near_herd_m / vehicle_close_m; join: map tracker ids to animals)."""
     frames = doc["frames"]
     animals = sorted(analysis["animals"], key=lambda a: (PRIORITY.get(a["status"], 9), a["track_id"]))
     by_species: dict[str, int] = {}
@@ -134,7 +134,7 @@ def mission_summary(doc: dict[str, Any], analysis: dict[str, Any], flight_log: d
         "tracks_needing_attention": sum(a["status"] in PRIORITY for a in animals),
         "alerts_listed": min(sum(a["status"] in PRIORITY for a in animals), schema_max_findings()),
         "animals": out,
-    } | ({} if link_m is None else {"detail": detail_facts(doc, analysis, flight_log, link_m, near_m, close_m)})
+    } | ({} if link_m is None else {"detail": detail_facts(doc, analysis, flight_log, link_m, near_m, close_m, join)})
 
 
 def has_detail(summary: dict[str, Any]) -> bool:
@@ -275,6 +275,8 @@ def build_judge_prompt(part: str, sentence: str, facts: dict[str, Any]) -> str:
     if "title" in facts or "stage" in facts or "follow_up_topics" in facts or "rest_calm" in facts or \
             "places_with_animals" in facts:                       # a narrative part
         meaning, examples = _STORY_MEANING[kind], _STORY_EXAMPLES[kind]
+        if _exact_facts(facts):
+            meaning, examples = exact_words(meaning), exact_words(examples)
         rules = _STORY_RULES.format(follow=" (a follow-up may recommend its follow_up_topics only)"
                                     if kind == "follow-up" else "")
     else:
@@ -668,6 +670,13 @@ def template_note(animal: dict[str, Any]) -> str:
     return out + "."
 
 
+def story_limit(summary: dict[str, Any], cfg: Config) -> int:
+    """The narrative's character limit: report.max_chars, or the fixed template's own length when a busy flight
+    (many stages and incidents) needs more. The template is the shortest full telling, so it must always fit; it
+    is never cut (the re-analysed virtual flight has 8 stages and 4 incidents, 2670 characters)."""
+    return max(cfg.report.max_chars, sum(map(len, _texts(template_narrative(summary)))))
+
+
 def template_report(summary: dict[str, Any], cfg: Config) -> dict[str, Any]:
     alerts = required_alerts(summary)
     headline = template_headline(summary)
@@ -676,7 +685,7 @@ def template_report(summary: dict[str, Any], cfg: Config) -> dict[str, Any]:
                 for a in summary["animals"][:limit]]            # alert animals come first
     rep = {"headline": headline, "findings": findings}
     if has_detail(summary):                                    # the narrative report
-        rep = template_narrative(summary)
+        return template_narrative(summary)               # fits story_limit by definition
     while "findings" in rep and sum(map(len, _texts(rep))) > cfg.report.max_chars and len(rep["findings"]) > len(alerts):
         rep["findings"].pop()                                  # drop calm animals first, from the end
     n_chars = sum(map(len, _texts(rep)))
@@ -872,6 +881,11 @@ def narrative_schema(st: dict[str, Any]) -> dict[str, Any]:
 
 
 def _narrative_prompt(summary: dict[str, Any], cfg: Config) -> str:
+    text = _narrative_prompt_text(summary, cfg)
+    return exact_words(text) if summary["detail"].get("animals_joined") else text
+
+
+def _narrative_prompt_text(summary: dict[str, Any], cfg: Config) -> str:
     st = story_of(summary)
     facts = {"summary": st["summary"]["facts"], "stages": [s["facts"] for s in st["stages"]],
              "incidents": [i["facts"] for i in st["incidents"]], "closing": st["closing"]["facts"]}
@@ -914,11 +928,53 @@ Rules:
 - Write plain English: never copy a fact's key, true, false or null into the text.
 - Recommendations only in follow_up. Everything else describes.
 {'' if summary['metrics_known'] else '- metrics_known is false: there was no drone telemetry, so places and distances are unknown.'}
-- All text together at most {cfg.report.max_chars} characters. English only.
+- All text together at most {story_limit(summary, cfg)} characters. English only.
 
 Reply with ONE JSON object only, matching this JSON schema:
 {json.dumps(narrative_schema(st), ensure_ascii=False)}
 """
+
+
+_EXACT_WORDS = [                                   # The same prompts when groups count animals
+    ("""counts are
+  minimums (the most animals seen together in one picture)""",
+     """counts are
+  estimates (an animal lost from view and found again far away may be counted twice)"""),
+    ("the largest herd at least 6.", "the largest herd 6."),
+    ("a herd of at least", "a herd of"),
+    ("""herd of at least""", """herd of"""),
+    ("found at least 5", "found 5"),
+    ("""Counts are minimums: write "at least N" as in the facts.""",
+     """Counts are animals: write them as in the facts, never "at least". A species' animals and animals_seen are
+  totals; largest_herd is the most in one place."""),
+    ("""largest_at_least = the most animals of it seen
+  together in one place. Counts are minimums ("at least").""",
+     """animals = how many of it in all, largest_herd =
+  the most of it in one place. animals_seen: all animals of the flight."""),
+    ("""herd / at_least: what was found there; counts
+  are minimums ("at least N").""", """herd / animals: what was found there, how many of each species."""),
+    ("calm_places with from_m / to_m / largest_at_least: several calm places told together.",
+     "calm_places with from_m / to_m / largest_herd: several calm places told together; largest_herd = animals in "
+     "the largest of them."),
+    ("herd / at_least: the animals there (minimums).", "herd / animals: the animals there."),
+    ("counts_are_minimums: counts are the most animals seen together in one picture.",
+     "counts_are_estimates: counts are animals, but one lost from view and found again far away may be counted twice."),
+    ('"largest_at_least": 6}', '"animals": 9, "largest_herd": 6}'),
+    ('"counts_are_minimums": true', '"counts_are_estimates": true'),
+    ("Counts are minimums, and animals", "Counts are estimates, and animals"),
+]
+
+
+def exact_words(text: str) -> str:
+    for old, new in _EXACT_WORDS:
+        text = text.replace(old, new)
+    return text
+
+
+def _exact_facts(facts: dict[str, Any]) -> bool:
+    """A narrative part whose counts are animals (report_story renames the keys then)."""
+    t = json.dumps(facts)
+    return any(f'"{k}"' in t for k in ("animals", "largest_herd", "counts_are_estimates", "animals_seen"))
 
 
 _STORY_RULES = """The text is unsupported only if it:
@@ -1080,9 +1136,9 @@ def narrative_whole_errors(obj: dict[str, Any], summary: dict[str, Any], cfg: Co
     got = [i["incident"] for i in obj["incidents"]]
     if got != want:
         reasons.append(f"incident_order: the report has incidents {got}, the story has {want}")
-    n = sum(len(t) for t in _texts(obj))
-    if n > cfg.report.max_chars:
-        reasons.append(f"length: {n} characters, limit {cfg.report.max_chars}")
+    n, limit = sum(len(t) for t in _texts(obj)), story_limit(summary, cfg)
+    if n > limit:
+        reasons.append(f"length: {n} characters, limit {limit}")
     return reasons
 
 
@@ -1108,10 +1164,15 @@ def template_summary(f: dict[str, Any]) -> str:
         s += (f", out to about {f['farthest_m']} m {f['farthest_direction']} of take-off" if f["farthest_m"] < 1000
               else f", out to about {f['farthest_m'] / 1000:.1f} km {f['farthest_direction']} of take-off")
     s += "."
-    sp = [f"{x['species']} in {x['places']} place{'s' if x['places'] != 1 else ''} ("
-          + (f"the largest herd at least {x['largest_at_least']}" if x["places"] > 1 else
-             f"at least {x['largest_at_least']}") + ")" for x in f["species"]]
-    s += " The drone found " + " and ".join(sp) + "."
+    if "animals_seen" in f:                                 # groups count animals
+        sp = [f"{x['animals']} {x['species']} in {x['places']} place{'s' if x['places'] != 1 else ''}"
+              + (f" (the largest herd of {x['largest_herd']})" if x["places"] > 1 else "") for x in f["species"]]
+        s += f" The drone found {f['animals_seen']} animals: " + " and ".join(sp) + "."
+    else:
+        sp = [f"{x['species']} in {x['places']} place{'s' if x['places'] != 1 else ''} ("
+              + (f"the largest herd at least {x['largest_at_least']}" if x["places"] > 1 else
+                 f"at least {x['largest_at_least']}") + ")" for x in f["species"]]
+        s += " The drone found " + " and ".join(sp) + "."
     if f["nothing_unusual"]:
         s += " Nothing unusual was seen."
     elif f["incidents"]:
@@ -1130,8 +1191,8 @@ def template_stage(f: dict[str, Any]) -> str:
     first, back = f.get("first_after_take_off"), f.get("first_after_turning_back")
     if "calm_places" in f:
         where = f"between about {f['from_m']} m and {f['to_m']} m {f['direction']} of take-off"
-        body = (f"it passed {f['calm_places']} calm places with {' and '.join(f['species'])}, the largest herd at "
-                f"least {f['largest_at_least']}.")
+        body = (f"it passed {f['calm_places']} calm places with {' and '.join(f['species'])}, the largest herd "
+                + (f"of {f['largest_herd']} animals." if "largest_herd" in f else f"at least {f['largest_at_least']}."))
         if first:
             return f"After take-off the drone flew {f['direction']}; {where} {body}"
         lead = "Turning back" if back else "On the way back" if f["leg"] == "return" else "Further on"
@@ -1184,7 +1245,9 @@ def template_closing(f: dict[str, Any]) -> str:
     s = ("Nothing unusual was seen on this flight." if f["nothing_unusual"] else
          f"Apart from the incident{'s' if f['incidents_count'] != 1 else ''} above, the flight was calm."
          if f["incidents_count"] else "No incident was seen.")
-    s += " Counts are minimums: the most animals seen together in one picture, so a herd may be larger."
+    s += (" Counts are estimates: an animal lost from view and found again far away may be counted twice."
+          if f.get("counts_are_estimates") else
+          " Counts are minimums: the most animals seen together in one picture, so a herd may be larger.")
     if f["under_cover"]:
         s += " Animals under trees may have been missed."
     if not f["vehicles_known"]:

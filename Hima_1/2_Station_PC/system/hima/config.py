@@ -31,7 +31,12 @@ class Detector:
     weights: str
     conf: float
     tracker: str
-    imgsz: int                       # model input size; 0 = the frame's own width (no shrinking)
+    imgsz: int                       # model input size; 0 = the frame's own width x upscale (no shrinking)
+    upscale: float                   # with imgsz = 0, searching high: the frame is enlarged this much
+    upscale_above_m: float           # ... at or above this height (search); lower (over a herd) the frame as it is
+    min_search_fps: float            # Searching, at least this many analysed frames per second
+    upscale_step: float              # ... the enlargement goes down by this until it is reached
+    search_fps_window_s: float       # in flight: measured over this long
     class_map: dict[str, str]
 
 
@@ -230,6 +235,7 @@ class Camera:
     width_px: int                    # asked of the camera; the frames' real size goes into the session
     height_px: int
     hfov_deg: float                  # horizontal angle of view of the lens (measured: 24 deg)
+    tilt_deg: float                  # optical axis from straight down, toward the image top (0 = nadir)
     fps: float                       # frames handed to YOLO per second (newer camera frames replace older ones)
 
 
@@ -304,7 +310,8 @@ class Vehicle:
     takeoff_hover_s: float           # vertical climb and the change to forward flight
     landing_hover_s: float           # change back, approach and vertical landing
     takeoff_alt_m: float             # VTOL take-off height before going forward
-    patrol_alt_m: float              # height of the route (inside safety.alt_min_m .. alt_max_m)
+    patrol_alt_m: float              # height of the route, the search (inside safety.alt_min_m .. alt_max_m)
+    observe_alt_m: float             # height while following a herd or a vehicle
     land_approach_m: float           # no target closer than this to the launch point (VTOL landing approach)
 
 
@@ -346,8 +353,73 @@ class Behaviour:
     vehicle_photo_every_s: float     # following a vehicle: one camera image this often, kept and sent after landing
     vehicle_lead_s: float            # a moving vehicle: hover this far ahead of it (its speed from the last sightings)
     hover_move_m: float              # hovering: a new hover point only when the target moved this far
+    hover_step_m: float              # A VTOL move at most this far per step (POSITION2 keeps the yaw stick)
+    approach_lead_m: float           # Too close or too fast for the stand-off: a set-up point this far before it
+    approach_clear_m: float          # ... and the way there keeps this far from the herd (never over it)
+    approach_switch_m: float         # ... the next approach point this far before arriving (arriving starts a hover)
+    approach_decel_mss: float        # ... ArduPlane's VTOL arrival braking (Q_TRANS_DECEL) for the stopping distance
+    rejoin_lead_m: float             # Back to the route at the leg this far ahead of the drone's foot point
+    rejoin_min_m: float              # ... only when the drone is further than this from the leg
+    rejoin_switch_m: float           # ... AUTO again this far before that point
     hover_arrive_m: float            # this close to the hover point counts as hovering (energy)
     herd_min_hover_s: float          # a herd is followed only with this much hover left in the budget
+    candidate_frames: int            # Searching high, a box in this many frames ...
+    candidate_link_m: float          # ... within this on the ground ...
+    candidate_window_s: float        # ... inside this time is a candidate
+    candidate_every_m: float         # at most one candidate per this much route
+    candidate_min_budget_s: float    # checked only with this much herd budget left; else logged for the station
+    candidate_turn_m: float          # turn back: a set-up point this far to the left
+    candidate_lead_m: float          # tilted camera: the straight pass starts this far before the candidate
+    candidate_lead_switch_m: float   # tilted camera: the pass leg is taken this far before the set-up point
+    candidate_end_m: float           # tilted camera: the pass stops at the stand-off point; over (overshoot) if closer than this
+    candidate_pass_m: float          # then a straight pass through the candidate to this far beyond it
+    candidate_switch_m: float        # the next guided point this far before arriving (arriving starts a hover)
+    candidate_confirm_m: float       # animals registered this close to the candidate confirm it
+    confirm_box_conf: float          # ... or boxes this sure, placed on the ground, during the pass (no tracker
+                                     # id at pass speed: an animal moves more than its own box between frames)
+    confirm_box_frames: int          # ... in at least this many frames
+    confirm_box_merge_m: float       # boxes of one frame closer than this are one animal
+    count_look_s: float              # One animal on a pass: hover this long at the stand-off point to count
+    candidate_max_s: float           # a check takes at most this long
+    watch_max: int                   # injured: single animals on the watch list per flight
+    visit2_after_s: float            # visit 2 this long after the first sighting (INJ2 when still in place)
+    visit3_after_s: float            # visit 3 this long after the first sighting (INJ3)
+    visit_same_m: float              # the same place within this
+    visit_max_detour_m: float        # going there and back at most this far
+    injury_photo_alt_m: float        # INJ3: down to this height (VTOL) for a clear photo (below alt_min_m on purpose)
+    injury_photo_s: float            # hover this long there
+    photo_mid_alt_m: float           # On the way down a stop at this height to place the animal again
+    photo_refine_m: float            # ... boxes this close to its known place re-aim the photo
+    arc_deg: float                   # herd: VTOL arc around the herd centre, on the downwind side
+    arc_step_deg: float
+    arc_switch_m: float              # next arc / survey point when this close to the current one
+    wind_side_min_mps: float         # from this wind: stand-off point and arc on the downwind side
+    wind_side_deg: float             # nose into the wind +- this there
+    arc_dwell_s: float               # stop this long at each arc point so the nose can turn onto the herd
+    arrive_speed_mps: float          # at the stand-off point AND slower than this = arrived
+    wind_strong_mps: float           # stronger: no arc, survey or spin
+    big_herd_m: float                # spread beyond this: survey lines first
+    survey_spacing_m: float
+    follow_herd_important_s: float   # hover time at an important herd
+    important_m: float               # within this of a history incident = important
+    spin_alt_m: float                # 360 deg spin over the herd centre after each herd, at this height
+    spin_alt_important_m: float      # ... and at this height for important herds
+    spin_stick_us: float             # the 360 deg spin: one steady turn with the yaw stick this far off centre
+    spin_max_s: float                # ... ended after this long even if the heading has not turned 360 deg
+    spin_after_herd: bool            # the 360 deg spin after each herd (off: straight back to the route)
+    yaw_gain_us_per_deg: float       # Yaw by the RC yaw stick (override) from the Jetson
+    yaw_max_us: float
+    yaw_min_us: float
+    yaw_deadband_deg: float
+    disturb_fast_mps: float          # Faster away from the drone within disturb_window_s = level 2 (leave)
+    disturb_walk_mps: float          # faster away = level 1 (stop the arc, hold, climb)
+    disturb_window_s: float
+    disturb_climb_m: float
+    bunch_frac: float                # spread down by this fraction = bunching (level 1)
+    veh_memory_grow_m: float         # allowed vehicle-herd distance grows this much ...
+    veh_memory_grow_s: float         # ... per this long since the herd was seen
+    veh_memory_max_s: float          # herds of this flight are remembered this long
+    vehicle_predict_s: float         # a moving vehicle also counts where it will be after this long
     tick_s: float
     energy_margin_s: float
     battery_margin_pct: float
@@ -361,6 +433,9 @@ class RouteReview:
     enabled: bool
     wait_s: float                    # the drone waits this long for the station; no answer: its own route
     poll_s: float                    # Wi-Fi: ask the station for its answer this often
+    wind_confirm_mps: float          # This wind or more = no take-off without the station's answer
+    wind_confirm_wait_s: float       # then wait this long for it (no answer = preflight FAIL)
+    wind_max_age_s: float            # a wind estimate older than this is not used
     wifi: bool                       # offer over the delivery Wi-Fi ([delivery].station_url, signed)
     radio: bool                      # offer over the telemetry radio (the route goes up to the autopilot first)
     plans_dir: str                   # station: offers and answers (the receiver, the radio bridge, the dashboard)
@@ -594,6 +669,11 @@ def _check_ranges(c: Config) -> None:
             raise ConfigError(msg)
 
     need(0.0 < c.detector.conf <= 1.0, "detector.conf must be in (0, 1]")
+    need(1.0 <= c.detector.upscale <= 4.0, "detector.upscale must be in [1, 4]")
+    need(c.detector.min_search_fps > 0 and 0 < c.detector.upscale_step <= 1.0 and c.detector.search_fps_window_s > 0,
+         "detector.min_search_fps > 0, 0 < upscale_step <= 1, search_fps_window_s > 0")
+    need(0 < c.behaviour.yaw_min_us <= c.behaviour.yaw_max_us <= 500 and c.behaviour.yaw_gain_us_per_deg > 0,
+         "behaviour.yaw_min_us <= yaw_max_us <= 500, yaw_gain_us_per_deg > 0")
     need(c.detector.imgsz == 0 or (c.detector.imgsz >= 32 and c.detector.imgsz % 32 == 0),
          "detector.imgsz must be 0 (the frame's own width) or a multiple of 32")
     need(bool(c.detector.class_map), "detector.class_map must not be empty")
@@ -669,6 +749,8 @@ def _check_ranges(c: Config) -> None:
     need(bool(cam.device.strip()), "camera.device must not be empty")
     need(cam.width_px > 0 and cam.height_px > 0, "camera.width_px and camera.height_px must be > 0")
     need(0 < cam.hfov_deg < 180, "camera.hfov_deg must be in (0, 180)")
+    need(0 <= cam.tilt_deg <= 80 and cam.tilt_deg + cam.hfov_deg * cam.height_px / cam.width_px / 2 < 89,
+         "camera.tilt_deg must be in [0, 80] and keep the image top below the horizon")
     need(0 < cam.fps <= 60, "camera.fps must be in (0, 60]")
     mv = c.mavlink
     need(bool(mv.url.strip()), "mavlink.url must not be empty")
@@ -709,6 +791,8 @@ def _check_ranges(c: Config) -> None:
     need(vh.hover_power_ratio >= 1, "vehicle.hover_power_ratio must be >= 1")
     need(vh.takeoff_hover_s >= 0 and vh.landing_hover_s >= 0, "vehicle take-off / landing seconds must be >= 0")
     need(0 < vh.takeoff_alt_m <= c.safety.alt_max_m, "vehicle.takeoff_alt_m must be in (0, safety.alt_max_m]")
+    need(c.safety.alt_min_m <= vh.observe_alt_m <= c.safety.alt_max_m,
+         "vehicle.observe_alt_m must be within safety.alt_min_m .. alt_max_m")
     need(c.safety.alt_min_m <= vh.patrol_alt_m <= c.safety.alt_max_m,
          "vehicle.patrol_alt_m must be within safety.alt_min_m .. alt_max_m")
     need(vh.land_approach_m > 0, "vehicle.land_approach_m must be > 0")
@@ -725,13 +809,34 @@ def _check_ranges(c: Config) -> None:
 
     bh = c.behaviour
     need(bh.herd_min_animals >= 1 and bh.vehicle_herd_min_animals >= 1, "behaviour herd sizes must be >= 1")
+    need(bh.candidate_frames >= 1 and bh.candidate_min_budget_s >= 0, "behaviour.candidate_frames >= 1, min_budget >= 0")
+    need(bh.watch_max >= 0 and bh.visit3_after_s > bh.visit2_after_s, "behaviour.watch_max >= 0, visit3 after visit2")
+    need(0.0 < bh.confirm_box_conf <= 1.0 and bh.confirm_box_frames >= 1,
+         "behaviour.confirm_box_conf in (0, 1] and confirm_box_frames >= 1")
+    need(0 <= bh.arc_deg <= 360, "behaviour.arc_deg in [0, 360]")
+    need(c.safety.alt_min_m <= bh.spin_alt_m <= bh.spin_alt_important_m <= c.safety.alt_max_m,
+         "behaviour.spin_alt_m <= spin_alt_important_m, both within the safety altitude limits")
+    need(c.flight.min_agl_m < bh.injury_photo_alt_m <= c.vehicle.observe_alt_m,
+         "behaviour.injury_photo_alt_m must be above flight.min_agl_m and not above vehicle.observe_alt_m")
     for k in ("herd_link_m", "herd_memory_s", "herd_lost_s", "follow_herd_max_s", "herd_revisit_s", "herd_revisit_m",
               "vehicle_near_herd_m", "vehicle_close_m", "vehicle_leave_m", "vehicle_lost_s", "vehicle_photo_every_s",
-              "vehicle_lead_s",
-              "hover_move_m", "hover_arrive_m", "tick_s"):
+              "vehicle_lead_s", "candidate_link_m", "candidate_window_s", "candidate_every_m", "candidate_turn_m",
+              "candidate_pass_m", "candidate_lead_m", "candidate_lead_switch_m", "candidate_end_m", "candidate_switch_m", "candidate_confirm_m", "confirm_box_merge_m", "candidate_max_s",
+              "visit2_after_s", "visit_same_m", "visit_max_detour_m", "injury_photo_s",
+              "arc_step_deg", "arc_switch_m", "arrive_speed_mps", "wind_side_min_mps", "wind_side_deg", "wind_strong_mps", "big_herd_m", "survey_spacing_m",
+              "follow_herd_important_s", "important_m", "spin_stick_us", "spin_max_s",
+              "yaw_gain_us_per_deg", "yaw_max_us", "yaw_min_us", "yaw_deadband_deg",
+              "disturb_fast_mps", "disturb_walk_mps", "disturb_window_s", "disturb_climb_m", "bunch_frac",
+              "veh_memory_grow_m", "veh_memory_grow_s", "veh_memory_max_s", "vehicle_predict_s",
+              "hover_move_m", "hover_arrive_m", "tick_s", "hover_step_m", "approach_lead_m", "approach_clear_m",
+              "approach_switch_m", "approach_decel_mss", "rejoin_lead_m", "rejoin_min_m", "rejoin_switch_m",
+              "photo_mid_alt_m", "photo_refine_m", "count_look_s"):
         need(getattr(bh, k) > 0, f"behaviour.{k} must be > 0")
     need(bh.vehicle_close_m <= bh.vehicle_near_herd_m < bh.vehicle_leave_m,
          "behaviour: vehicle_close_m <= vehicle_near_herd_m < vehicle_leave_m")
+    need(bh.arc_dwell_s >= 0, "behaviour.arc_dwell_s must be >= 0")
+    need(bh.injury_photo_alt_m < bh.photo_mid_alt_m <= c.vehicle.observe_alt_m,
+         "behaviour.photo_mid_alt_m must be above injury_photo_alt_m and not above vehicle.observe_alt_m")
     need(bh.vehicle_leave_s >= 0 and bh.herd_min_hover_s >= 0, "behaviour.vehicle_leave_s / herd_min_hover_s >= 0")
     need(bh.energy_margin_s >= 0 and bh.battery_margin_pct >= 0 and bh.manual_grace_s >= 0,
          "behaviour margins must be >= 0")

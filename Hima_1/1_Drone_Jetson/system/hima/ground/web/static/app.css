@@ -360,3 +360,9 @@ iframe.routemap { width: 100%; height: 640px; border: 1px solid var(--line); bor
 .incident .inc-t{font-weight:600}
 .incident .rep-p{margin:4px 0 0}
 .rep-p.follow{color:var(--fg-2)}
+
+/* Autonomy tab: what the drone was doing over the flight */
+.strip { position: relative; height: 26px; border-radius: var(--r-s); background: var(--sunken); overflow: hidden; margin-top: 4px; }
+.strip i { position: absolute; top: 0; bottom: 0; display: block; }
+.strip i:hover { filter: brightness(1.12); }
+.strip-axis { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); margin-top: 4px; font-variant-numeric: tabular-nums; }

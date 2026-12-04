@@ -130,7 +130,8 @@ def route_view(cfg: Config, store: PlanStore, pid: str, imagery_dir: Path) -> di
         "plan_id": pid, "demo": bool(offer.get("demo")), "points": len(offer["targets"]),
         "route_km": offer.get("route_km"), "route_budget_km": offer.get("route_budget_km"),
         "seen_via": offer.get("seen_via", [offer.get("source", "?")]), "received_utc": offer.get("received_utc"),
-        "left_s": left, "answer": answer, "result": result, "wait_s": cfg.route_review.wait_s,
+        "left_s": left, "answer": answer, "result": result, "wait_s": offer.get("wait_s", cfg.route_review.wait_s),
+        "wind": offer.get("wind"),
         "images": [{k: im[k] for k in ("name", "source", "licence")} for im in images],
         "imagery_dir": str(imagery_dir),
         "targets": (answer or {}).get("targets") or offer["targets"],
@@ -141,6 +142,77 @@ def route_view(cfg: Config, store: PlanStore, pid: str, imagery_dir: Path) -> di
                 "editable": not offer.get("demo") and answer is None and (left is None or left > 0),
                 "answered": None if answer is None else answer["decision"], "images": images, "height": 640},
     }
+
+
+_PRACTICE: dict[tuple[str, str], dict[str, Any]] = {}
+PRACTICE_NOTE = "Practice only: nothing is sent to any drone."
+
+
+def practice_offer(cfg: Config, store: PlanStore) -> dict[str, Any]:
+    """A route to practise editing on, with no drone, no offer and no earlier flight: today's plan from the first
+    [reserve.launch] point, made here by the drone's own planner. Without the reserve boundary: the newest offer's
+    route, else a 4-point square of 3 km around the launch point (no fence)."""
+    key = (cfg.sha256, dt.date.today().isoformat())
+    with _LOCK:
+        if key in _PRACTICE:
+            return _PRACTICE[key]
+    name, la = next(iter(cfg.reserve.launch.items()))
+    r, _ = _reserve(cfg)
+    doc = None
+    if r is not None:
+        try:
+            from hima.autonomy.planner import best_plan
+            from hima.autonomy.review import offer_doc
+            plan, _, _ = best_plan(cfg, r, {}, dt.date.today(), name)
+            doc = offer_doc(cfg, r, plan, "practice", 0)
+        except Exception:                                     # noqa: BLE001 - practice falls back to a simple route
+            doc = None
+    if doc is None:
+        newest = next((store.offer(pid) for pid in store.ids() if store.offer(pid)), None)
+        if newest is not None:
+            doc = {**newest, "plan_id": "practice"}
+        else:
+            d = math.degrees(3000.0 / 6371008.8)
+            dl = d / math.cos(math.radians(la[0]))
+            sq = [[la[0] + d, la[1]], [la[0] + d, la[1] + dl], [la[0], la[1] + dl], [la[0] - d, la[1] + dl]]
+            doc = {"plan_id": "practice", "launch": {"name": name, "lat_deg": la[0], "lon_deg": la[1]},
+                   "targets": [[round(a, 7), round(b, 7)] for a, b in sq], "fence": [],
+                   "route_budget_km": None, "plan_margin_m": None, "land_approach_m": cfg.vehicle.land_approach_m}
+    with _LOCK:
+        _PRACTICE[key] = doc
+    return doc
+
+
+def practice_view(cfg: Config, store: PlanStore, imagery_dir: Path) -> dict[str, Any]:
+    """The Route page's practice mode: the same editor, always open, no wait, no answer."""
+    offer = practice_offer(cfg, store)
+    images = images_for(imagery_dir, area(offer))
+    la = [offer["launch"]["lat_deg"], offer["launch"]["lon_deg"]]
+    return {
+        "plan_id": "practice", "practice": True, "demo": False, "points": len(offer["targets"]),
+        "route_km": offer.get("route_km"), "route_budget_km": offer.get("route_budget_km"),
+        "seen_via": ["practice"], "received_utc": None, "left_s": None, "answer": None, "result": None,
+        "wait_s": 0, "wind": None, "note": PRACTICE_NOTE,
+        "images": [{k: im[k] for k in ("name", "source", "licence")} for im in images],
+        "imagery_dir": str(imagery_dir), "targets": offer["targets"],
+        "map": {"plan_id": "practice", "launch": la, "targets": offer["targets"], "fence": offer.get("fence") or [],
+                "route_budget_km": offer.get("route_budget_km"), "plan_margin_m": offer.get("plan_margin_m"),
+                "land_approach_m": offer.get("land_approach_m"), "deadline_ms": None, "editable": True,
+                "answered": None, "images": images, "height": 640},
+    }
+
+
+def practice_act(cfg: Config, store: PlanStore, action: str, targets: list[list[float]]) -> tuple[bool, str]:
+    """A button in practice mode: the route is checked like a real one, and nothing is written or sent."""
+    if action not in ("check", "edit", "approve"):
+        return False, f"unknown action {action!r}"
+    if action == "approve":
+        return True, f"{PRACTICE_NOTE} With a drone waiting, this button lets it fly its own route."
+    ok, msg = check_route(cfg, practice_offer(cfg, store), targets)
+    if action == "check":
+        return ok, msg
+    return ok, (f"{PRACTICE_NOTE} With a drone waiting, this route would be sent: {msg}" if ok
+                else f"{PRACTICE_NOTE} A drone would not get this route: {msg}")
 
 
 def act(cfg: Config, store: PlanStore, pid: str, action: str, targets: list[list[float]]) -> tuple[bool, str]:

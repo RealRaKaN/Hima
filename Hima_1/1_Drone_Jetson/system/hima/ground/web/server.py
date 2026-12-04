@@ -188,7 +188,7 @@ class Handler(BaseHTTPRequestHandler):
         inc = _bool(q, "virtual")
         if p == ["state"]:
             self._json(api.state(a.archive, pending(a.plans)))
-        elif not a.archive.is_dir() and p and p[0] not in ("routes", "route"):
+        elif not a.archive.is_dir() and p and p[0] not in ("routes", "route", "route-practice"):
             self._err(404, f"archive folder not found: {a.archive}")
         elif p == ["missions"]:
             self._json(api.mission_list(a.archive))
@@ -196,6 +196,8 @@ class Handler(BaseHTTPRequestHandler):
             self._json(api.overview(a.archive, inc, (q.get("start") or [None])[0], (q.get("end") or [None])[0]))
         elif len(p) == 2 and p[0] == "mission" and MISSION_ID.match(p[1]):
             self._json(api.mission(a.archive, p[1]))
+        elif len(p) == 3 and p[0] == "mission" and MISSION_ID.match(p[1]) and p[2] == "imagery":
+            self._json(api.map_images(a.archive, p[1], a.imagery))
         elif len(p) == 4 and p[0] == "clip" and MISSION_ID.match(p[1]) and ITEM_ID.match(p[2]) and p[3] == "info":
             info = api.clip_boxes(a.archive, p[1], p[2])
             c = self._clip(p[1], p[2])
@@ -223,6 +225,9 @@ class Handler(BaseHTTPRequestHandler):
         elif p == ["routes"]:
             self._json({"offers": offers(a.plans), "pending": pending(a.plans), "dir": str(a.plans.root),
                         "wait_s": a.cfg.route_review.wait_s})
+        elif p == ["route-practice"]:
+            from hima.ground.routes import practice_view
+            self._json(practice_view(a.cfg, a.plans, a.imagery))
         elif len(p) == 2 and p[0] == "route" and valid_id(p[1]):
             v = route_view(a.cfg, a.plans, p[1], a.imagery)
             self._json(v) if v else self._err(404, "no such route offer")
@@ -239,12 +244,13 @@ class Handler(BaseHTTPRequestHandler):
 
     # ---- POST: the Route page's buttons ----------------------------------------------------------------------------
     def do_POST(self):
-        from hima.ground.routes import act
+        from hima.ground.routes import act, practice_act
         if not self._host_ok() or self.headers.get("X-Hima") != "1":
             self._err(403, "refused")                         # the header makes another site's form impossible
             return
         parts = [x for x in urlsplit(self.path).path.split("/") if x]
-        if len(parts) != 3 or parts[:2] != ["api", "route"] or not valid_id(parts[2]):
+        practice = parts == ["api", "route-practice"]
+        if not practice and (len(parts) != 3 or parts[:2] != ["api", "route"] or not valid_id(parts[2])):
             self._err(404, "not found")
             return
         try:
@@ -257,7 +263,8 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(pts, list) or not all(isinstance(x, list) and len(x) == 2 for x in pts):
                 self._err(400, "targets must be [[lat, lon], ...]")
                 return
-            ok, msg = act(self.app.cfg, self.app.plans, parts[2], str(body.get("action")), pts)
+            ok, msg = (practice_act(self.app.cfg, self.app.plans, str(body.get("action")), pts) if practice
+                       else act(self.app.cfg, self.app.plans, parts[2], str(body.get("action")), pts))
             self._json({"ok": ok, "message": msg})
         except (ValueError, TypeError) as e:
             self._err(400, f"{type(e).__name__}: {e}")

@@ -8,7 +8,7 @@ from __future__ import annotations
 import math
 import statistics
 
-from hima.analytics.geometry import Camera, DronePose, ground_to_pixel, gsd_m_per_px
+from hima.analytics.geometry import Camera, DronePose, ground_to_pixel, m_per_px_at
 
 ACTIVITIES = ("resting", "walking", "running")
 
@@ -114,7 +114,7 @@ def expected_visible_s(frame_index: list[int], obs_t: list[float], obs_x: list[f
             continue
         r = max(obs_speed[j] or 0.0, v_floor_mps) * (frame_ts[k] - obs_t[j])
         u, v = ground_to_pixel(obs_x[j], obs_y[j], cam, poses[k])
-        m = r / gsd_m_per_px(poses[k].agl_m, cam.hfov_deg, cam.width_px)
+        m = r / m_per_px_at(cam.width_px / 2.0, cam.height_px / 2.0, cam, poses[k])
         if m <= u <= cam.width_px - m and m <= v <= cam.height_px - m:
             total += frame_dts[k]
     return total
@@ -152,7 +152,7 @@ def hidden_spans(frame_index: list[int], obs_t: list[float], obs_x: list[float],
             continue
         in_view = 0.0
         for k in range(k0 + 1, k1):
-            g = gsd_m_per_px(poses[k].agl_m, cam.hfov_deg, cam.width_px)
+            g = m_per_px_at(cam.width_px / 2.0, cam.height_px / 2.0, cam, poses[k])
             if back:
                 f = (frame_ts[k] - obs_t[i]) / (obs_t[i + 1] - obs_t[i])
                 x = obs_x[i] + f * (obs_x[i + 1] - obs_x[i])

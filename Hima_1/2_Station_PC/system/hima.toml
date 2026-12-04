@@ -11,7 +11,16 @@ config_version = 1
 weights = "best_4_1.pt"          # the only production weight
 conf = 0.15                      # as used by webots_bridge.py
 tracker = "bytetrack.yaml"
-imgsz = 0                        # model input size; 0 = the frame's own width, the frame is not shrunk (the
+upscale = 2.0                    # Searching high, the frame is enlarged x2 for the model (imgsz 2560 for
+                                 # 1280): reem found at 100 m 0.59 -> 0.76, no more false boxes; about 3.4x the model
+                                 # time per frame (not measured on the Jetson: measure before flying; 1.0 = off)
+upscale_above_m = 70.0
+min_search_fps = 2.0             # searching, the camera sees a strip 39 m deep; at 24 m/s
+                                 # an animal is in it ~1.6 s, the candidate rule needs 3 frames -> >= 2 frames/s. Before
+upscale_step = 0.25              # take-off the largest enlargement that allows it is chosen (2.0, 1.75, ... 1.0); in
+search_fps_window_s = 20.0       # flight, slower than this over 20 s -> one step smaller (hima/onboard/search_rate.py)           # Only at or above this height (the 80 m search). Over a herd
+                                 # (60 m) the frame as it is: more frames per second for tracking and counting
+imgsz = 0                        # model input size; 0 = the frame's own width x upscale, never shrunk (the
                                  # gazelle needs >= 48 px; shrinking 1280 to 960 lost it)
 
 [detector.class_map]             # weight class name -> canonical species
@@ -190,6 +199,8 @@ device = "0"                     # "0" = /dev/video0 (USB camera); a device path
 width_px = 1280                  # asked of the camera; the session keeps the size the camera really gives
 height_px = 720
 hfov_deg = 24.0                  # lens measured; the camera to be bought has the same angle
+tilt_deg = 45.0                  # The camera looks 45 deg forward of straight down. Same
+                                 # swath as nadir, but it sees animals from the side and before the drone is over them
 fps = 10.0                       # frames per second given to YOLO; newer frames replace older ones (no backlog)
 
 [mavlink]                        # the Pixhawk (ArduPilot) on TELEM2 (SERIAL2_PROTOCOL = 2, SERIAL2_BAUD = 921)
@@ -239,9 +250,9 @@ boundary = "../data_ext/wdpa_555756385/iarr_wdpa_555756385.geojson"  # WDPA site
                                  # cite it, never redistribute the data (so it stays out of git: data_ext/ is ignored)
 history = "reserve/history.json" # past flights, herd sightings, poaching incidents (on the Jetson and the station)
 fence_max_vertices = 70          # ArduPilot polygon fence: up to 70 points (ardupilot.org common-polygon_fence)
-fence_margin_m = 50.0            # FENCE_MARGIN. ArduPlane applies it to the height ceiling too: the SITL
-                                 # refused to arm with 150 m > FENCE_ALT_MAX 120 m. Must stay below
-                                 # safety.alt_max_m - vehicle.patrol_alt_m (60 m); the route keeps plan_margin_m anyway
+fence_margin_m = 30.0            # FENCE_MARGIN (50 before the tilted camera). ArduPlane applies it to the height ceiling
+                                 # too: the SITL refused to arm with 150 m > FENCE_ALT_MAX 120 m. Must stay below
+                                 # safety.alt_max_m - vehicle.patrol_alt_m (40 m at 80 m); the route keeps plan_margin_m
 plan_margin_m = 500.0            # the route stays 500 m inside the fence, so a turn or wind drift does not
                                  # reach it; the cells near the border are seen from 500 m inside only when the camera
                                  # swath allows (it does not at 60 m)
@@ -275,13 +286,16 @@ hover_power_ratio = 4.0          # hover draws about 4x the power of forward fli
 takeoff_hover_s = 60.0           # climb to takeoff_alt_m and change to forward flight
 landing_hover_s = 90.0
 takeoff_alt_m = 40.0
-patrol_alt_m = 60.0              # gazelle about 50 px wide at 60 m with the 24 deg lens at 1280 px (needs 48)
+patrol_alt_m = 80.0              # Search at 80 m. Tilted 45 deg the image centre is
+                                 # 113 m away (reem about 27 px; with upscale x2 about 0.7 found), swath 48 m
+observe_alt_m = 60.0             # Down to 60 m to follow a herd or a vehicle (centre 85 m away, reem about 35 px)
 land_approach_m = 300.0          # no target this close to the launch point: the last leg is the VTOL landing approach
                                  # (the SITL quadplane refused to arm with a shorter one: "VTOL land too short, min 117m")
 
 [planner]                        # starting defaults (no field data yet)
 provisional = true
-herd_share = 0.30                # 30 % of the forward-flight time is kept for following herds in flight
+herd_share = 0.40                # (was 0.30): 40 % of the forward-flight time is kept for herds,
+                                 # candidates and visits found in flight (route about 42 km instead of 49)
 w_age = 1.0
 w_risk = 1.0
 w_herd = 1.0
@@ -300,7 +314,8 @@ herd_min_animals = 2             # a herd to follow: at least 2 animals
 herd_link_m = 100.0              # animals this close (at their last place) are one herd
 herd_memory_s = 120.0            # an animal counts at its last place for this long
 herd_lost_s = 60.0               # a followed herd not seen this long: back to the route
-follow_herd_max_s = 300.0        # one herd at most 5 min (below dwell.max_over_animal_s 420 s)
+follow_herd_max_s = 60.0         # (was 300): one herd 1 min by default (hover costs 4x); vehicles
+                                 # have no limit (follow_vehicle)
 herd_revisit_s = 1800.0          # a herd already followed is not followed again within 30 min ...
 herd_revisit_m = 1000.0          # ... and 1 km
 vehicle_near_herd_m = 200.0      # A vehicle is a danger only within 200 m of a herd (1 km was too much)
@@ -316,7 +331,101 @@ hover_move_m = 8.0               # Over the herd it hovers (VTOL, Q_GUIDED_MODE 
                                  # little: a new hover point when the target moved 8 m. The picture at 60 m is only
                                  # 25.5 x 14.3 m (24 deg lens): 25 m would let a walking herd leave it first
 hover_arrive_m = 40.0            # within this of the hover point the time counts as hover (4x the power)
+hover_step_m = 8.0               # (the herd in the middle of the picture, never under the drone):
+                                 # moves while watching are at most 8 m a step. ArduPlane 4.7 quadplane.cpp: a guided
+                                 # point within 10 m is flown in QPOS_POSITION2, which takes the yaw stick; a further one
+                                 # in QPOS_POSITION1, where the nose follows the travel (flight 7: the herd left the picture)
+approach_lead_m = 300.0          # A herd is seen 47-102 m ahead at 22 m/s, closer than the VTOL stopping distance
+approach_clear_m = 150.0         # (~120 m at Q_TRANS_DECEL 2), so the drone flew over it (flight 7: 26-48 m at 70-89 m).
+approach_switch_m = 150.0        # Now: a set-up point 300 m before the stand-off point (downwind side in wind), the way
+approach_decel_mss = 2.0         # there kept 150 m from the herd (a point to the side if needed), then a straight stop
+rejoin_lead_m = 400.0            # After a herd, check or visit, back on the planned line (flight 6: AUTO flew
+rejoin_min_m = 40.0              # straight from where the follow ended to the next waypoint, 124 m off the line, and
+rejoin_switch_m = 150.0          # missed a herd): GUIDED to the leg 400 m ahead of the foot point, AUTO 150 m before it
 herd_min_hover_s = 30.0          # follow a herd only with 30 s of hover left in the budget (hover = 4x the power)
+candidate_frames = 3             # candidate: searching high, an animal box (either species) in at
+candidate_link_m = 10.0          # least 3 frames, within 10 m on the ground, inside 3 s is a candidate: the drone turns
+candidate_window_s = 3.0         # back, down to observe_alt_m, and passes over it to confirm (no hover). The boxes are the
+                                 # tracker's (conf >= detector.conf, frame enlarged x2: measured at 0.15 in a test)
+candidate_every_m = 1000.0       # at most one candidate per 1 km of route
+candidate_min_budget_s = 600.0   # checked only with this much herd budget left (about one small herd); otherwise it is
+                                 # logged with its photo and place for the station
+candidate_turn_m = 120.0         # the turn back: first to a point this far to the left (about two turn radii at 18 m/s)
+candidate_pass_m = 150.0         # then on a straight line through the candidate to a point this far beyond it; the drone
+candidate_switch_m = 80.0        # takes the next point this far before a guided point (arriving would start a hover)
+candidate_lead_m = 400.0         # SITL (tilted camera): the pass starts this far before the candidate, into the wind
+                                 # (else back the way the drone came), and is re-aimed at it so it stays on the nose
+candidate_lead_switch_m = 160.0  # ... the pass leg is taken this far before the set-up point (closer, at 25 m/s, ArduPlane
+                                 # starts the VTOL arrival and climbs), leaving ~240 m to turn, line up and get down to 60 m
+candidate_end_m = 45.0           # (simulated flights 9 and 11: the pass came within 33, 1 and 9 m of herds: the candidate
+                                 # enters the 47-77 m picture ~75 m ahead and the plane needs ~60 m to turn away at 23
+                                 # m/s): the pass now ends with a VTOL stop at the stand-off point (observe_alt * tan(tilt)
+                                 # = 60 m short, nose on it, the candidate in the middle of the picture); this is only the
+                                 # overshoot guard: over if the candidate is closer ahead than this (the picture's bottom)
+candidate_confirm_m = 100.0      # animals registered within this of the candidate confirm it
+confirm_box_conf = 0.3           # (simulated flight with pictures): at pass speed (22-25 m/s) an animal moves ~80 px
+                                 # between frames and its box is ~40 px, so ByteTrack gives no id; boxes at least this
+                                 # sure, placed on the ground within candidate_confirm_m, confirm the pass instead.
+                                 # 0.3, not 0.5: run 3 boxed reem at 0.2-0.6 from 60 m, and 0.5 counted 5 reem as one
+confirm_box_frames = 2           # ... seen in at least this many frames; the count is the 2nd largest of one frame
+confirm_box_merge_m = 1.5        # ... boxes of one frame closer than this are one animal (two boxes on one oryx)
+count_look_s = 8.0               # (simulated flight 8: 4 oryx counted as 1 on the pass and watched as injured): one animal
+                                 # on the pass -> to the stand-off point (round, not over it) and count 8 s in the hover
+candidate_max_s = 150.0          # a check takes at most this long, then back to the route
+watch_max = 3                    # injured: a single animal confirmed on a pass goes on a watch list
+                                 # (INJ1, no alert); at most 3 per flight
+visit2_after_s = 720.0           # visit 2 after 12 min (10-15): still within visit_same_m of its place = INJ2 "still, needs
+visit3_after_s = 1800.0          # a look" with the photos; visit 3 about 30 min after the first sighting = INJ3
+visit_same_m = 10.0              # the same place: within 10 m (the ground position error is about 3 m at 60 m)
+visit_max_detour_m = 2000.0      # a visit is skipped when going there and back is more than 2 km, or the budget is low
+injury_photo_alt_m = 10.0        # At INJ3 the drone goes down to 10 m for a clear photo. Below
+                                 # safety.alt_min_m on purpose: only for this, as a VTOL from a hover, and it stops and
+                                 # climbs if the animal gets up (then it is not immobile: the alert is withdrawn)
+injury_photo_s = 10.0            # hover this long at the photo height
+photo_mid_alt_m = 25.0           # The 10 m picture is ~5 x 5 m and the place from 60 m is +-3 m (flight 7: 5 of 7
+photo_refine_m = 8.0             # photos only sand). On the way down a stop at 25 m: boxes within 8 m place it again, and
+                                 # at 10 m every new box re-aims the nose and the stand point
+arc_deg = 90.0                   # herd: once at the stand-off point, a quarter
+arc_step_deg = 7.5               # circle VTOL around the herd centre, nose (camera) on the centre, re-centred on the
+arc_switch_m = 6.0               # latest centre at each 15 deg step; on the downwind side (+-45 deg of downwind)
+arc_dwell_s = 3.0                # SITL: moving, the nose follows the travel; stop at each arc point this long
+                                 # (slower than arrive_speed_mps) so the yaw stick turns the nose onto the herd (~35 deg/s)
+arrive_speed_mps = 3.0           # SITL: the herd is first seen ~60-100 m ahead at 20+ m/s, so the drone is "at" the
+                                 # stand-off point while still flying; the arc starts only once it has slowed below this
+wind_side_min_mps = 2.0          # SITL: from this wind the stand-off point and the arc are on the herd's downwind
+wind_side_deg = 45.0             # side, nose into the wind +- this (tail into 4 m/s, the hover drifted 1.3 m/s away)
+wind_strong_mps = 8.0            # stronger wind: no arc, no survey, no spin (only the plain hover)
+big_herd_m = 40.0                # animals further than this from the centre: a big herd, survey lines first
+survey_spacing_m = 30.0          # survey lines this far apart, flown in skip order (0, 2, 4, 1, 3)
+follow_herd_important_s = 120.0  # hover longer at an important herd (near a past poaching or vehicle incident)
+important_m = 300.0              # within this of a history incident = important
+spin_alt_m = 80.0                # vehicle: after each herd (at the stand-off point, not over
+spin_alt_important_m = 120.0     # the herd) climb to 80 m and turn 360 deg (ring 63-102 m, x2 frame); 120 m (94-153 m) for
+spin_stick_us = 150.0            # important herds. One steady turn, the yaw stick held this far
+spin_max_s = 40.0                # off centre (~25 deg/s) until the heading has turned 360 deg, whatever the wind, then
+                                 # back to the route; at most spin_max_s (a turn that does not finish still ends)
+spin_after_herd = true
+yaw_gain_us_per_deg = 5.0        # ArduPlane refuses MAV_CMD_CONDITION_YAW in GUIDED VTOL
+yaw_max_us = 250.0               # (MAV_RESULT_UNSUPPORTED); the Jetson turns the nose with the yaw stick instead
+yaw_min_us = 60.0                # (RC_CHANNELS_OVERRIDE on RCMAP_YAW, accepted from MAV_GCS_SYSID = the Jetson). Stick
+yaw_deadband_deg = 4.0           # offset = gain x error, at least min (stick dead zone), at most max (SITL: 200 us = ~35
+                                 # deg/s); within the dead band the stick is held centred. Released (0) on every mode
+                                 # change, when the pilot takes another mode, without a position, and after the herd.
+                                 # RC_OVERRIDE_TIME (3 s) ends it by itself if the Jetson stops
+disturb_fast_mps = 3.0           # disturbance: judged by the herd's reaction, not by distance. The
+disturb_walk_mps = 1.0           # speed is the drone's own GPS speed while it keeps the herd in view (minus the planned
+disturb_window_s = 20.0          # arc / survey motion) or the herd centre's speed, whichever is higher. Faster than 3 m/s
+disturb_climb_m = 20.0           # away from the drone within 20 s of arriving = level 2: leave (not again for
+bunch_frac = 0.3                 # herd_revisit_s). Walking away (> 1 m/s) or bunching (spread down 30 %) = level 1: stop
+                                 # the arc, hold, climb 20 m. Every reaction is logged (species, height, distance) to
+                                 # learn each species' limit. (SITL flights 9-10): walking is each tracked
+                                 # animal's own move (not the centre of those in the picture); running off is also read
+                                 # from boxes without track ids: >= 1 m/s away then out of the top of the picture while
+                                 # the drone holds with its nose on it, or >= 3 m/s over >= 15 m (seen up to 8 s late)
+veh_memory_grow_m = 100.0        # vehicle memory: a herd seen earlier in the flight still counts at its place;
+veh_memory_grow_s = 600.0        # the allowed distance grows 100 m per 10 min since it was seen (it may have walked)
+veh_memory_max_s = 3600.0        # forgotten after 1 h; today's earlier flights (history, time of day not kept): 200 m
+vehicle_predict_s = 150.0        # a moving vehicle also counts where it will be in 2.5 min
 tick_s = 1.0                     # decisions once a second
 energy_margin_s = 120.0          # home with this much forward flight to spare, on top of vehicle.reserve_frac
 battery_margin_pct = 5.0         # or when the battery reads reserve_frac + 5 %
@@ -335,6 +444,9 @@ marker_pad = 0.5                 # the vehicle box is enlarged by this fraction 
 enabled = true                   # take-off; it can be changed there; the drone waits 1 min, then flies its own route
 wait_s = 60.0
 poll_s = 2.0
+wind_confirm_mps = 6.0           # Medium to high wind (autopilot WIND estimate, or the station's)
+wind_confirm_wait_s = 300.0      # = no take-off on the drone's own: only after the station answers, with the warning
+wind_max_age_s = 600.0           # that the numbers (battery, coverage, arc) may differ; no answer = no flight
 wifi = true                      # signed offer to [delivery].station_url (the same key as the packages)
 radio = true                     # and over the telemetry radio: "HIMA PLAN ..." text; the station reads the route from
                                  # the autopilot (mission download) and may upload an edited one, then answers with
@@ -347,6 +459,6 @@ imagery_dir = "../data_ext/imagery"   # station: satellite images under the rout
 
 [demo]                           # A virtual flight always in the station's archive; the dashboard
 enabled = true                   # opens on it. A simulated flight (SITL + the simulator's video), NOT a real one
-package = "../data_ext/demo/flight-20261115T151622Z"   # outside git (its video comes from the simulator's assets)
+package = "../data_ext/demo/flight-20261203T170149Z"   # outside git; a simulated flight (SITL): tilted camera, never over a herd, herd centred, counted in the hover, injured oryx visits and the 10 m photo, a herd that runs off, back on the planned line
 route_offer = "../data_ext/demo/route_offer.json"      # a real plan of the reserve (22 points); the fence stays local
 more = "../data_ext/demo/more"   # 8 synthetic flights (tools/make_demo_archive.py --packages-out): Compare has data

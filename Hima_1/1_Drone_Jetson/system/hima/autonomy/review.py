@@ -9,7 +9,8 @@ station and waits [route_review].wait_s (60 s). Two ways, both at once:
          answers with MAV_CMD_USER_1 to the Jetson (system 1, component 191): param1 = 1 approve, 2 edited (the
          station uploaded its route to the autopilot first), param2 = the plan's number (HHMMSS of its stamp).
 Answers: approve (fly the drone's route now), edit (the new points). No answer in wait_s, or the station cannot be
-reached: the drone flies its own route. An edited route is checked on the drone like its own
+reached: the drone flies its own route. With wind of wind_confirm_mps or more the offer carries
+a wind warning, the drone waits wind_confirm_wait_s, and without an answer it does NOT fly (preflight FAIL). An edited route is checked on the drone like its own
 (planner.plan_from_targets: safe area, landing approach, battery); a route that fails is refused, the drone's own
 route goes back to the autopilot and the reason goes to the station. Whatever is chosen, the drone builds the mission
 itself (take-off, speed, patrol height, VTOL landing) from the points and uploads it, so the autopilot never keeps a
@@ -62,6 +63,23 @@ class RouteReview:
         self.plan_id = "plan-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         self.info: dict[str, Any] = {"plan_id": self.plan_id, "wait_s": cfg.route_review.wait_s,
                                      "wifi": None, "radio": None, "answer": None, "used": "drone", "reason": ""}
+        self.wind = self._wind()
+        if self.wind is not None:
+            self.info["wind"] = self.wind
+            if self.wind["confirm"]:
+                self.info["wait_s"] = cfg.route_review.wind_confirm_wait_s
+
+    def _wind(self) -> dict[str, Any] | None:
+        rr = self.cfg.route_review
+        w = getattr(self.reader, "wind", None)
+        now = getattr(self.reader, "clock", self.clock)()     # the reader's clock stamped the wind
+        if not w or now - w.get("at", -1e18) > rr.wind_max_age_s:
+            return None
+        return {"from_deg": round(w["from_deg"], 0), "speed_mps": round(w["speed_mps"], 1),
+                "confirm": w["speed_mps"] >= rr.wind_confirm_mps,
+                "warning": (f"wind {w['speed_mps']:.0f} m/s from {w['from_deg']:.0f} deg: the battery, coverage and "
+                            f"herd-watch numbers may differ; the drone flies only if you answer")
+                if w["speed_mps"] >= rr.wind_confirm_mps else None}
 
     # ---- the two ways -------------------------------------------------------------------------------
     def _wifi_client(self):
@@ -94,20 +112,25 @@ class RouteReview:
     # ---- waiting --------------------------------------------------------------------------------------
     def run(self) -> Plan:
         rr = self.cfg.route_review
-        doc = offer_doc(self.cfg, self.reserve, self.plan, self.plan_id, rr.wait_s)
+        wait_s = self.info["wait_s"]
+        doc = offer_doc(self.cfg, self.reserve, self.plan, self.plan_id, wait_s)
+        if self.wind is not None:
+            doc["wind"] = self.wind
         if rr.wifi:
             self._offer_wifi(doc)
         if rr.radio:
             self._say(f"HIMA PLAN {self.plan_id[5:]} {len(self.plan.targets_latlon)}p "
-                      f"{self.plan.length_m / 1e3:.0f}km {rr.wait_s:.0f}s")
+                      f"{self.plan.length_m / 1e3:.0f}km {wait_s:.0f}s")
+            if self.wind is not None and self.wind["confirm"]:
+                self._say(f"HIMA WIND {self.wind['speed_mps']:.0f}MS CONFIRM TO FLY")
             self.info["radio"] = "sent"
         self.log(f"route {self.plan_id} offered to the station (Wi-Fi: {self.info['wifi']}; radio: "
-                 f"{self.info['radio']}); waiting {rr.wait_s:g} s for an answer")
+                 f"{self.info['radio']}); waiting {wait_s:g} s for an answer")
         seen_cmds = len(getattr(self.reader, "station_cmds", []))
         t0 = self.clock()
         next_poll = t0
         answer = None
-        while self.clock() - t0 < rr.wait_s and answer is None:
+        while self.clock() - t0 < wait_s and answer is None:
             self.reader.heartbeat()
             self.reader.pump(None)
             cmds = getattr(self.reader, "station_cmds", [])
@@ -135,7 +158,11 @@ class RouteReview:
 
     def _decide(self, answer: dict[str, Any] | None) -> Plan:
         if answer is None:
-            self.info["reason"] = f"no answer in {self.cfg.route_review.wait_s:g} s"
+            self.info["reason"] = f"no answer in {self.info['wait_s']:g} s"
+            if self.wind is not None and self.wind["confirm"]:
+                self.info["used"] = "none"
+                self.info["blocked"] = "wind"
+                self.info["reason"] += f"; wind {self.wind['speed_mps']:g} m/s needs the station's answer: no flight"
             return self.plan
         if answer["decision"] == "approve":
             self.info["reason"] = f"approved at the station ({answer['via']})"

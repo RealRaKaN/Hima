@@ -74,7 +74,7 @@ def safety_params(cfg: Config, jetson_sysid: int = JETSON_SYSID) -> dict[str, fl
     return {"FENCE_ENABLE": 1, "FENCE_TYPE": 5, "FENCE_ALT_MAX": cfg.safety.alt_max_m, "FENCE_ACTION": 1,
             "FENCE_MARGIN": cfg.reserve.fence_margin_m,
             "MAV_GCS_SYSID": jetson_sysid, "FS_GCS_ENABL": 1, "FS_LONG_ACTN": 1, "FS_LONG_TIMEOUT": 5,
-            "Q_GUIDED_MODE": 1}
+            "Q_GUIDED_MODE": 1, "RC_OVERRIDE_TIME": 3}
 
 
 _NOTES = {"FENCE_TYPE": "1 = max altitude + 4 = polygon",
@@ -83,7 +83,8 @@ _NOTES = {"FENCE_TYPE": "1 = max altitude + 4 = polygon",
           "FS_GCS_ENABL": "1 = heartbeat, in every mode (also GUIDED while following a herd)",
           "FS_LONG_ACTN": "1 = RTL when the Jetson's HEARTBEAT stops for FS_LONG_TIMEOUT s",
           "FS_LONG_TIMEOUT": "seconds",
-          "Q_GUIDED_MODE": "1 = hover (VTOL) at the GUIDED point: over a herd or a vehicle"}
+          "Q_GUIDED_MODE": "1 = hover (VTOL) at the GUIDED point: over a herd or a vehicle",
+          "RC_OVERRIDE_TIME": "s: the Jetson's yaw stick ends by itself this long after its last message"}
 
 
 def fence_params(cfg: Config) -> list[str]:

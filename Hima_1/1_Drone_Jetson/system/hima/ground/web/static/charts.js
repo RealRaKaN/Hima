@@ -129,9 +129,9 @@ function mapView(el, opt) {
   const xs = path.map(p => p[1]).concat(pts.map(p => p.x_m)), ys = path.map(p => p[2]).concat(pts.map(p => p.y_m));
   const minx = Math.min(...xs), maxx = Math.max(...xs), miny = Math.min(...ys), maxy = Math.max(...ys);
   const span = Math.max(maxx - minx, maxy - miny, 20) * 1.12, cx = (minx + maxx) / 2, cy = (miny + maxy) / 2;
-  let view = {x: cx - span / 2, y: -(cy + span / 2), w: span, h: span}, sel = null;
+  let view = {x: cx - span / 2, y: -(cy + span / 2), w: span, h: span}, sel = null, imgs = opt.images || [], showImg = true;
   el.innerHTML = String(html`<div class="mapbox" id="mb"><svg id="msv" preserveAspectRatio="xMidYMid meet"></svg>
-    <div class="map-ctl no-print"><button class="btn icon" id="mzi" title="Zoom in">${icon("plus")}</button><button class="btn icon" id="mzo" title="Zoom out">${icon("minus")}</button><button class="btn icon" id="mfit" title="Fit">${icon("fit")}</button></div>
+    <div class="map-ctl no-print"><button class="btn icon" id="mzi" title="Zoom in">${icon("plus")}</button><button class="btn icon" id="mzo" title="Zoom out">${icon("minus")}</button><button class="btn icon" id="mfit" title="Fit">${icon("fit")}</button><button class="btn" id="mimg" title="Satellite image on / off" style="display:none">Satellite</button></div>
     <div class="map-info" id="minfo">Drag to pan, scroll to zoom. Click an animal for its GPS position.</div></div>`);
   const box = el.querySelector("#mb"), sv = el.querySelector("#msv"), info = el.querySelector("#minfo");
   const ar = () => box.clientWidth / Math.max(1, box.clientHeight);
@@ -140,12 +140,16 @@ function mapView(el, opt) {
     if (!box.clientWidth || !box.clientHeight || !isFinite(view.w) || !isFinite(view.h)) return;   // not shown yet
     const k = view.w / Math.max(1, box.clientWidth);           // metres per screen pixel
     let s = `<defs><marker id="arr" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker></defs>`;
+    // the station's satellite images under everything (corners in east / north metres from take-off)
+    if (showImg) imgs.forEach(im => { s += `<image href="${im.src}" x="${im.x0_m}" y="${-im.y1_m}" width="${im.x1_m - im.x0_m}" height="${im.y1_m - im.y0_m}" preserveAspectRatio="none"/>`; });
     // grid every nice step
     const step = niceStep(view.w, 6);
     for (let gx = Math.ceil(view.x / step) * step; gx < view.x + view.w; gx += step) s += `<line x1="${gx}" x2="${gx}" y1="${view.y}" y2="${view.y + view.h}" stroke="var(--grid)" stroke-width="${k}"/>`;
     for (let gy = Math.ceil(view.y / step) * step; gy < view.y + view.h; gy += step) s += `<line y1="${gy}" y2="${gy}" x1="${view.x}" x2="${view.x + view.w}" stroke="var(--grid)" stroke-width="${k}"/>`;
     const d = path.map((p, i) => `${i ? "L" : "M"}${p[1].toFixed(1)},${(-p[2]).toFixed(1)}`).join("");
-    s += `<path d="${d}" fill="none" stroke="var(--fg-2)" stroke-opacity=".55" stroke-width="${1.6 * k}" stroke-dasharray="${5 * k} ${4 * k}"/>`;
+    const onImg = showImg && imgs.length;
+    if (onImg) s += `<path d="${d}" fill="none" stroke="#000" stroke-opacity=".55" stroke-width="${4.2 * k}"/>`;
+    s += `<path d="${d}" fill="none" stroke="${onImg ? "#ffd400" : "var(--fg-2)"}" stroke-opacity="${onImg ? 1 : .55}" stroke-width="${(onImg ? 2.2 : 1.6) * k}" ${onImg ? "" : `stroke-dasharray="${5 * k} ${4 * k}"`}/>`;
     if (path.length) {
       s += `<circle cx="${path[0][1]}" cy="${-path[0][2]}" r="${6 * k}" fill="var(--surface)" stroke="var(--fg)" stroke-width="${2 * k}" data-tip="${esc("<b>Take-off / home</b>")}"/>`;
       const L = path[path.length - 1];
@@ -197,7 +201,10 @@ function mapView(el, opt) {
   el.querySelector("#mzi").onclick = () => { const r = box.getBoundingClientRect(); zoomAt(1 / 1.5, r.left + r.width / 2, r.top + r.height / 2); };
   el.querySelector("#mzo").onclick = () => { const r = box.getBoundingClientRect(); zoomAt(1.5, r.left + r.width / 2, r.top + r.height / 2); };
   el.querySelector("#mfit").onclick = () => { fitView(); draw(); };
+  const ib = el.querySelector("#mimg");
+  ib.onclick = () => { showImg = !showImg; ib.classList.toggle("on", showImg); draw(); };
   let size = "";
   fitView(); draw();
   new ResizeObserver(() => { const now = box.clientWidth + "x" + box.clientHeight; if (now !== size) { size = now; fitView(); draw(); } }).observe(box);
+  return {setImages(list) { imgs = list || []; ib.style.display = imgs.length ? "" : "none"; ib.classList.toggle("on", showImg); draw(); }};
 }

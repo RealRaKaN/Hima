@@ -39,11 +39,11 @@ Qassim University, Computer Science Department. Graduation Project.
 
 > **باختصار:** الكاميرا تصوّر، والجيتسون يفهم الصورة، والبيكس هوك يطيّر الدرون ويعطي موقعه، والراديو يوصل الرسائل القصيرة للطيار.
 
-هدف حِمَى أن يطير الدرون وحده بالكامل، والتدخل اليدوي اختياري. قبل الإقلاع يرسم حِمَى طريق الرحلة بنفسه ويعرضه على المحطة (المرحلة 3). وفي الجو يطير الطيار الآلي (أردو بايلوت على البيكس هوك) هذا الطريق، والجيتسون يشاهد ويحسب ويرسل التنبيهات، ويقرر متى يترك الطريق ليقف فوق قطيع أو يلاحق مركبة قريبة منه (المرحلة 5). وبعد الهبوط تنتقل الحزمة إلى المحطة وتعرضها لوحة في المتصفح (المرحلة 15).
+هدف حِمَى أن يطير الدرون وحده بالكامل، والتدخل اليدوي اختياري. قبل الإقلاع يرسم حِمَى طريق الرحلة بنفسه ويعرضه على المحطة (المرحلة 3). وفي الجو يطير الطيار الآلي (أردو بايلوت على البيكس هوك) هذا الطريق، والجيتسون يشاهد ويحسب ويرسل التنبيهات، ويقرر متى يترك الطريق ليراقب قطيعًا من جانبه أو يلاحق مركبة قريبة منه (المرحلة 5). وبعد الهبوط تنتقل الحزمة إلى المحطة وتعرضها لوحة في المتصفح (المرحلة 15).
 
 | القطعة | دورها | المواصفات |
 |---|---|---|
-| **الكاميرا** | موجّهة إلى الأسفل تمامًا، لأن كل الحسابات تفترض أنها تنظر للأرض من فوق. | `USB · Full HD` |
+| **الكاميرا** | مائلة **45°** إلى الأمام عن الأسفل، فترى الأرض أمام الدرون، ومكان الحيوان على الأرض يُحسب مع هذا الميل. | `USB · Full HD` |
 | **Jetson Orin** | حاسوب الدرون. عليه كشف الحيوانات، وتحليلها، ونماذج اللغة، وكلها تعمل بلا إنترنت. | `JetPack 6 · Ubuntu 22.04 · Python 3.10` |
 | **Pixhawk** | الطيار الآلي. يطيّر الطريق الذي رسمه حِمَى، ويمنع الدرون من الخروج من المحمية، ويعطي الجيتسون موقعه وارتفاعه واتجاهه، وينقل رسائلنا إلى الأرض. | `TELEM2 · MAVLink 2` |
 | **راديو التلمتري** | يصل البيكس هوك بالمحطة الأرضية في الجو. بطيء، فلا يحمل إلا رسائل نصية قصيرة. | `STATUSTEXT ≤ 50 B` |
@@ -96,9 +96,9 @@ Qassim University, Computer Science Department. Graduation Project.
 
 الخطة تُحسب على الجيتسون من حدود المحمية الحقيقية ومن سجل الرحلات السابقة، ثم تُعطى للطيار الآلي ملفاتٍ يعرفها: الطريق، والسياج. لا ذكاء اصطناعي في الخطة، كلها أرقام وقواعد ثابتة.
 
-| **11,270 كم²** | **70 نقطة** | **49 كم** | **11 نقطة** |
+| **11,270 كم²** | **70 نقطة** | **42 كم** | **11 نقطة** |
 |---|---|---|---|
-| مساحة المحمية من حدودها الرسمية. المنشور 11,269، والفرق أقل من واحد بالعشرة آلاف | للسياج، وهو أكثر ما يقبله الطيار الآلي. يبقى داخل الحدود كله | طول طريق رحلة واحدة، وتصل إلى 24.6 كم من نقطة الإقلاع | إقلاع مقترحة، تضع 99.5 % من المحمية في مدى رحلة. الرحلة الواحدة تصل إلى 10 إلى 20 % منها |
+| مساحة المحمية من حدودها الرسمية. المنشور 11,269، والفرق أقل من واحد بالعشرة آلاف | للسياج، وهو أكثر ما يقبله الطيار الآلي. يبقى داخل الحدود كله | طول طريق رحلة واحدة من نقطة الإقلاع main | إقلاع مقترحة، تضع 99.5 % من المحمية في مدى رحلة. الرحلة الواحدة تصل إلى 10 إلى 20 % منها |
 
 | البند | التفاصيل |
 |---|---|
@@ -106,13 +106,13 @@ Qassim University, Computer Science Department. Graduation Project.
 | **السياج** | الحدود فيها 6,782 نقطة، والطيار الآلي يقبل 70. فتُبسَّط إلى 70 نقطة، ثم تُسحب **200 متر** إلى الداخل حتى لا يخرج أي جزء منها عن المحمية، ويتأكد البرنامج من ذلك قبل كل خطة. |
 | **المربعات** | المحمية مقسومة إلى نحو **45,000 مربع**، كل مربع 500 × 500 متر. والطريق يبقى **500 متر** داخل السياج على الأقل. |
 | **درجة كل مربع** | ثلاثة أشياء تُجمع: منذ متى لم يمر عليه الدرون. تكتمل بعد **14 يومًا**، والمربع الذي لم يُزَر أبدًا يأخذها كاملة.؛ قربه من حوادث صيد سابقة. الحادثة يقل وزنها إلى النصف كل **سنة**.؛ قربه من قطعان شوهدت. المشاهدة يقل وزنها إلى النصف كل **30 يومًا**، لأن القطعان تتنقل. |
-| **الطاقة** | الطائرة VTOL بخمس مراوح. مواصفاتها مفترضة حتى يُعتمد التصميم: **100 دقيقة** طيران إلى الأمام بسرعة **18 م/ث**، حتى تصل الرحلة الواحدة إلى 10 إلى 20 % من المحمية (لأن الغزلان ليست في كل المحمية). ربع البطارية لا يُخطَّط أبدًا (احتياط)، والإقلاع والهبوط العموديان يكلفان 4 أضعاف، و**30 %** من وقت الطيران محجوز لملاحقة القطعان. الباقي طريق طوله 49 كم. |
+| **الطاقة** | الطائرة VTOL بخمس مراوح. مواصفاتها مفترضة حتى يُعتمد التصميم: **100 دقيقة** طيران إلى الأمام بسرعة **18 م/ث**، حتى تصل الرحلة الواحدة إلى 10 إلى 20 % من المحمية (لأن الغزلان ليست في كل المحمية). ربع البطارية لا يُخطَّط أبدًا (احتياط)، والإقلاع والهبوط العموديان يكلفان 4 أضعاف، و**40 %** من وقت الطيران محجوز لما يجده الدرون في الجو: القطعان، وتأكيد المرشحين، وزيارات الحيوان المصاب. الباقي طريق طوله نحو 42 كم. |
 | **اختيار الطريق** | حلقة تبدأ من نقطة الإقلاع وترجع إليها. في كل خطوة يضيف البرنامج المربع الذي يعطي أعلى درجة مقابل كل متر زيادة، ويحسب كل مربع جديد يمر عليه الطريق. ويجرّب أن يبدأ من كل واحد من أفضل 12 مربعًا، ويختار الحلقة الأعلى درجة. فإذا حصل صيد بعيدًا، يمد الطريق إليه. |
-| **ما يخرج** | ملف الطريق للطيار الآلي (إقلاع عمودي إلى 40 مترًا، ثم الطيران على **60 مترًا** بين النقاط، ثم هبوط عمودي في نقطة الإقلاع)، وملف السياج وقيمه، وصورة للخطة. |
+| **ما يخرج** | ملف الطريق للطيار الآلي (إقلاع عمودي إلى 40 مترًا، ثم الطيران على **80 مترًا** بين النقاط، ثم هبوط عمودي في نقطة الإقلاع)، وملف السياج وقيمه، وصورة للخطة. |
 
 > **رحلة واحدة لا تغطي المحمية**
 >
-> الكاميرا على 60 مترًا ترى شريطًا عرضه **25.5 متر** فقط، فالرحلة الواحدة تمسح نحو **1.25 كم²** بالكاميرا، وتصل إلى **24.6 كم** من نقطة الإقلاع، أي تختار طريقها من 10 إلى 20 % من المحمية. لذلك يمر الطريق على المربعات مرورًا، ويتذكر النظام ما مر عليه، فتذهب الرحلة التالية إلى غيره. واقترحنا 11 نقطة إقلاع يُنقل إليها الدرون بالسيارة، والنظام يختار أفضلها لكل يوم. والفريق ينقل كل نقطة إلى أقرب طريق أو مركز حراسة.
+> الكاميرا المائلة على 80 مترًا ترى شريطًا عرضه نحو **48 مترًا**، مركزه 113 مترًا أمام الدرون، فالرحلة الواحدة تمسح نحو **2 كم²** بالكاميرا، وتختار طريقها من 10 إلى 20 % من المحمية. لذلك يمر الطريق على المربعات مرورًا، ويتذكر النظام ما مر عليه، فتذهب الرحلة التالية إلى غيره. واقترحنا 11 نقطة إقلاع يُنقل إليها الدرون بالسيارة، والنظام يختار أفضلها لكل يوم. والفريق ينقل كل نقطة إلى أقرب طريق أو مركز حراسة.
 
 #### الطريق في المحطة قبل الإقلاع
 
@@ -123,6 +123,7 @@ Qassim University, Computer Science Department. Graduation Project.
 - **صور الأقمار:** صور Sentinel-2 لعام 2025 (EOxCloudless): واحدة للمحمية كلها بنحو **69 مترًا** للنقطة، وواحدة لمنطقة نقطة الإقلاع main بنحو **9 أمتار**. ترخيصها غير تجاري، ويظهر مصدرها تحت الخريطة. دقة انطباقها على الأرض لم تُقَس بنقطة معروفة.
 - تُسحب النقاط وتُضاف وتُحذف، والضغط على نقطة أو رجل أو أي مكان يعطي موقعه **GPS**. وتظهر فورًا المشاكل: خارج السياج، قريب منه، قريب من مكان الهبوط، أو الطريق أطول من البطارية.
 - «Check» يفحص الطريق كما يفحصه الدرون. والدرون يفحصه مرة ثانية بنفسه، فإذا فشل رفضه ورجع إلى طريقه وأخبر المحطة بالسبب.
+- **Practice editing:** زر أعلى يمين الصفحة يفتح المحرر نفسه بلا درون ولا عرض ولا رحلة سابقة، لعرض طريقة التعديل. الخطة خطة اليوم يرسمها مخطط الدرون نفسه، و«Check» يفحصها كالطريق الحقيقي، ولا يُكتب شيء ولا يُرسل إلى أي درون.
 
 > جُرّبت خطة الـ 60 دقيقة الأولى في محاكي أردو بايلوت الرسمي بطائرة VTOL: قبل السياج والطريق، وأقلع وطار **14 من 14** نقطة في 23 دقيقة، وبقي داخل السياج كل الوقت، وهبط على بعد **10 سنتيمترات** من نقطة الإقلاع. والمحاكي كشف خطأين قبل الإقلاع وصُحّحا: هامش السياج أكبر من سقف الارتفاع، وآخر نقطة قريبة جدًا من مكان الهبوط.
 
@@ -166,35 +167,58 @@ Qassim University, Computer Science Department. Graduation Project.
 
 ### 5. أثناء الرحلة: الدرون يقرر وحده
 
-> **باختصار:** الدرون يطير طريقه، فإذا رأى قطيعًا ترك الطريق ووقف فوقه عموديًا مثل الهليكوبتر، يتحرك قليلًا معه، ثم رجع. وإذا رأى مركبة قريبة جدًا من قطيع وقف فوقها ولحقها حتى تبتعد، وصوّرها كل 3 ثوانٍ. وإذا خلصت الطاقة رجع. والطيار يقدر يأخذ التحكم في أي لحظة.
+> **باختصار:** الدرون يطير طريقه على 80 مترًا والكاميرا مائلة إلى الأمام. إذا رأى قطيعًا وقف على بعد 60 مترًا منه، على ارتفاع 60 مترًا، والقطيع في وسط الصورة، ولا يمر فوقه. يعدّه ويراقبه دقيقة، ثم يلف 360° ليرى المركبات حوله، ثم يرجع إلى خط الطريق. والحيوان الوحيد يرجع إليه مرتين ليعرف هل ما زال في مكانه. وإذا رأى مركبة قريبة من قطيع لاحقها، وإذا خلصت الطاقة رجع. والطيار يقدر يأخذ التحكم في أي لحظة.
 
-بعد كل صورة تُحلَّل، يقرر الجيتسون بقواعد ثابتة، ثم يعطي الطيار الآلي أمرًا واحدًا: «اذهب إلى هذه النقطة» أو «ارجع إلى الطريق» أو «ارجع إلى البيت». لا ذكاء اصطناعي في القرار، والسياج في الطيار الآلي يبقى فوق كل شيء.
+بعد كل صورة تُحلَّل، يقرر الجيتسون بقواعد ثابتة، ثم يعطي الطيار الآلي أمرًا واحدًا: «اذهب إلى هذه النقطة» أو «ارجع إلى الطريق» أو «ارجع إلى البيت». لا ذكاء اصطناعي في القرار، والسياج في الطيار الآلي يبقى فوق كل شيء. ويدير الجيتسون أنف الدرون (ومعه الكاميرا) إلى الهدف بقناة الاتجاه في الريموت، كأنه الطيار، لأن أردو بايلوت يرفض أمر الاتجاه في الطيران العمودي الموجَّه.
 
-| **30 %** | **5 دقائق** | **200 م** | **5 ثوانٍ** |
+| **40 %** | **دقيقة** | **60 م** | **5 ثوانٍ** |
 |---|---|---|---|
-| من وقت الطيران محجوز للقطعان، فالطريق يكفي دائمًا | أطول متابعة لقطيع واحد، ولا يرجع إليه قبل نصف ساعة | المركبة تُلاحق فقط إذا كانت على هذا البعد من قطيع أو أقل. وعلى 30 مترًا يصل تنبيه فوري | بلا نبض من الجيتسون، ويرجع الدرون إلى البيت وحده |
+| من وقت الطيران محجوز للقطعان والمرشحين والزيارات، فالطريق يكفي دائمًا | مراقبة القطيع الواحد (دقيقتان قرب حادثة سابقة)، ولا يرجع إليه قبل نصف ساعة | بين الدرون ومركز القطيع وهو يراقبه، فيكون القطيع في وسط الصورة | بلا نبض من الجيتسون، ويرجع الدرون إلى البيت وحده |
 
 | البند | التفاصيل |
 |---|---|
-| **الطريق** | الطيار الآلي يطير الخطة وحده (وضع AUTO). الجيتسون يراقب فقط. |
-| **القطيع** | حيوانان أو أكثر، بين كل واحد والذي يليه **100 متر** أو أقل. الدرون يذهب إلى وسطه، ويتحول إلى الطيران العمودي ويقف فوقه. الصورة على 60 مترًا مساحتها 25.5 × 14.3 متر فقط، فإذا ابتعد وسط القطيع **8 أمتار** يتحرك الدرون إليه حركة صغيرة. الوقوف يكلف الطاقة **4 أضعاف**، ويُحسب كذلك من الوقت المحجوز. إذا غاب القطيع دقيقة، أو مرت 5 دقائق، أو خلص الوقت المحجوز، يرجع إلى الطريق من حيث تركه. |
-| **المركبة** | المركبات صنف واحد (لا معلومات بعد عن مركبات المحمية). تُلاحق فقط إذا كانت على **200 متر** أو أقل من قطيع، وتسبق القطيع. وعلى **30 مترًا** أو أقل يرسل الدرون للمحطة `HIMA VEH CLOSE` فورًا. يقف فوقها ويلحقها بلا حد زمن، حتى تبتعد عن القطيع أكثر من 250 مترًا مدة 20 ثانية، أو تغيب دقيقة، أو تخلص الطاقة. ويحفظ **صورة كل 3 ثوانٍ**، لا تُحذف، وتذهب مع الحزمة بعد الهبوط. |
+| **الطريق** | الطيار الآلي يطير الخطة وحده (وضع AUTO) على 80 مترًا، والجيتسون يبحث. مركز الصورة 113 مترًا أمام الدرون، وعرضها على الأرض 48 مترًا. والتحليل لا يقل عن إطارين في الثانية: قبل الإقلاع يختار الجيتسون أكبر تكبير للصورة يعطي هذه السرعة، وينزله درجة أثناء الطيران إذا بطؤ. |
+| **المرشح** | حيوان رآه في 3 صور خلال 3 ثوانٍ في المكان نفسه، وهو يبحث عاليًا. مرشح واحد كل كيلومتر على الأكثر. يرجع الدرون إلى نقطة 400 متر قبله (ضد الريح إن وُجدت)، وينزل إلى 60 مترًا والمرشح على الأنف، ويقف عموديًا على بعد 60 مترًا منه. قطيع: يراقبه. حيوان واحد: يعدّ 8 ثوانٍ وهو واقف، فإن بقي واحدًا دخل قائمة المراقبة. لا شيء: مرشح كاذب. وإذا لم يبقَ من الوقت المحجوز ما يكفي، يُسجَّل المرشح بصورته ومكانه فقط. |
+| **القطيع** | حيوانان أو أكثر، بين كل واحد والذي يليه **100 متر** أو أقل. يتحول الدرون إلى الطيران العمودي ويقف على بعد **60 مترًا** من مركز القطيع: إذا رآه أقرب من مسافة توقفه بدأ من نقطة 300 متر قبل نقطة الوقوف، وطريقه إليها يبقى 150 مترًا عن القطيع. ومع ريح 2 م/ث أو أكثر يقف على جهة الريح والأنف للريح. وهو يراقب يبقى 60 مترًا عن المركز بخطوات لا تزيد على 8 أمتار: إذا جاء القطيع تحته رجع، وإذا ابتعد لحقه. القطيع الكبير يُمسح أولًا بخطوط بينها 30 مترًا، ثم يدور الدرون حوله ربع دائرة والأنف على المركز، ثم يحوم دقيقة. ويعدّ القطيع وهو واقف من أماكن الحيوانات على الأرض. الوقوف يكلف الطاقة **4 أضعاف**، ويُحسب كذلك من الوقت المحجوز. وفي ريح 8 م/ث أو أكثر يحوم فقط. |
+| **اللفة 360** | بعد كل قطيع، من مكان المراقبة نفسه، يصعد إلى 80 مترًا (120 للقطيع المهم) ويلف لفة كاملة، قرابة 25° في الثانية، ليرى المركبات حول القطيع. ثم يرجع إلى الطريق. |
+| **الإزعاج** | يُعرف من ردة فعل القطيع، لا من المسافة. الحيوانات تمشي مبتعدة أو تتجمع: يوقف الدوران ويثبت ويصعد 20 مترًا (المستوى 1). حيوانان أو أكثر يركضون مبتعدين أسرع من 3 م/ث، أو يخرجون من أعلى الصورة مبتعدين: يترك القطيع ولا يرجع إليه نصف ساعة (المستوى 2). |
+| **الحيوان المصاب** | الحيوان الوحيد يدخل قائمة المراقبة (3 على الأكثر في الرحلة). بعد 12 دقيقة يرجع إليه: إذا كان في المكان نفسه (10 أمتار أو أقل) فهو `INJ2`، ومعه الصور. وبعد نحو 30 دقيقة يرجع مرة ثالثة: `INJ3`، ثم ينزل عموديًا، يقف على 25 مترًا ليحدد مكانه من جديد، ثم على ارتفاع 10 أمتار و10 أمتار قبله والأنف عليه، 10 ثوانٍ للصورة الواضحة. إذا قام الحيوان صعد فورًا وأُلغي التنبيه. والزيارة تُترك إذا كان الذهاب والعودة أكثر من كيلومترين. |
+| **المركبة** | المركبات صنف واحد (لا معلومات بعد عن مركبات المحمية). تُلاحق فقط إذا كانت على **200 متر** أو أقل من قطيع، وتسبق القطيع. وعلى **30 مترًا** أو أقل يرسل الدرون للمحطة `HIMA VEH CLOSE` فورًا. يراقبها من 60 مترًا مثل القطيع، و3 ثوانٍ أمامها إذا كانت تمشي، ويلحقها بلا حد زمن، حتى تبتعد عن القطيع أكثر من 250 مترًا مدة 20 ثانية، أو تغيب دقيقة، أو تخلص الطاقة. ويحفظ **صورة كل 3 ثوانٍ**، لا تُحذف، وتذهب مع الحزمة بعد الهبوط. والقطيع الذي رآه يبقى في ذاكرته ساعة، والـ 200 متر تزيد 100 متر كل 10 دقائق منذ رآه، لأن القطيع يمشي. |
+| **الرجوع للطريق** | بعد القطيع أو المرشح أو الزيارة، إذا كان أبعد من 40 مترًا عن خط الطريق، يذهب إلى نقطة على الخط 400 متر أمامه، ثم يكمل الخطة في AUTO. قبل هذا كان يطير مباشرة إلى النقطة التالية، ومرّ في تجربة على بعد 124 مترًا من قطيع ولم يره. |
 | **الطاقة** | يحسب الجيتسون كل ثانية: الوقت الباقي ناقص طريق البيت ناقص الهبوط. إذا بقي أقل من **دقيقتين**، أو البطارية **30 %**، يرجع إلى البيت. |
-| **الطيار** | إذا اختار الطيار وضعًا لم يطلبه الجيتسون، يسكت الجيتسون ولا يرسل أي أمر، حتى يعيد الطيار وضع AUTO. |
+| **الطيار** | إذا اختار الطيار وضعًا لم يطلبه الجيتسون، يسكت الجيتسون ولا يرسل أي أمر، حتى يعيد الطيار وضع AUTO. ويأخذ الطيار التحكم بمفتاح الأوضاع: ما دام الجيتسون ممسكًا قناة الاتجاه لا تؤثر عصا الطيار عليها، وتغيير الوضع يرجعها له فورًا. وإذا علّق الجيتسون تبقى آخر قيمة أرسلها 3 ثوانٍ. |
 | **تعطل الجيتسون** | الجيتسون يرسل نبضة كل ثانية. إذا توقفت **5 ثوانٍ**، يرجع الطيار الآلي إلى البيت بنفسه (خاصية في أردو بايلوت نفسه، لا في برنامجنا). |
-| **قبل التسليح** | الجيتسون يعرف نقطة الإقلاع من موقع الدرون، ويرسم خطة اليوم، ويرفعها إلى الطيار الآلي، ثم يقرأ منه قيم السلامة (السياج، والرجوع عند تعطل الجيتسون). إذا اختلفت قيمة واحدة، لا رحلة. |
+| **قبل التسليح** | الجيتسون يعرف نقطة الإقلاع من موقع الدرون، ويرسم خطة اليوم، ويرفعها إلى الطيار الآلي، ثم يقرأ منه قيم السلامة (السياج، والرجوع عند تعطل الجيتسون). إذا اختلفت قيمة واحدة، لا رحلة. وإذا قرأ الطيار الآلي ريحًا 6 م/ث أو أكثر، ينتظر الدرون جواب المحطة 5 دقائق، وبلا جواب لا يطير. |
 
 | رسالة الطيران الذاتي | المعنى |
 |---|---|
 | `HIMA PLAN …` | طريق اليوم عُرض على المحطة. وبعد الدقيقة يرسل ما حدث: عُدّل الطريق، أو رُفض التعديل، وأي الطريقين طار |
-| `HIMA FOLLOW HERD 6` | ترك الطريق ليقف فوق قطيع من 6 حيوانات |
+| `HIMA WIND 7MS CONFIRM TO FLY` | الريح 6 م/ث أو أكثر قبل الإقلاع: لا يطير بلا جواب المحطة |
+| `HIMA SEARCH 1.8FPS X1.75` | تحليل البحث نزل تحت إطارين في الثانية، فنزل التكبير درجة |
+| `HIMA CAND LOGGED` | مرشح سُجّل بصورته ومكانه فقط، لأن الوقت المحجوز لا يكفي لتأكيده |
+| `HIMA FOLLOW HERD 6` | ترك الطريق ليراقب قطيعًا من 6 حيوانات |
+| `HIMA HERD COUNT 5` | عدد القطيع وهو واقف |
+| `HIMA WATCH …` | حيوان وحيد دخل قائمة المراقبة |
+| `HIMA STILL INJ2 …` | في الزيارة ما زال في مكانه: `INJ2`، ثم `INJ3` |
+| `HIMA DISTURB 1` / `2` | القطيع يمشي مبتعدًا أو يتجمع (1)، أو يهرب (2) |
 | `HIMA FOLLOW VEH` | يلاحق مركبة قريبة من قطيع |
 | `HIMA VEH CLOSE 25m` | المركبة على 25 مترًا من القطيع (30 مترًا أو أقل) |
-| `HIMA RESUME …` | رجع إلى الطريق، ومعه السبب: انتهت 5 دقائق، أو ضاع الهدف، أو خلص الوقت المحجوز، أو ابتعدت المركبة، أو ضاع الموقع |
+| `HIMA RESUME …` | رجع إلى الطريق، ومعه السبب: انتهى الوقت، أو ضاع الهدف، أو خلص الوقت المحجوز، أو ابتعدت المركبة، أو انزعج القطيع، أو ضاع الموقع |
+| `HIMA ROUTE BACK` | رجع إلى خط الطريق المخطط |
 | `HIMA RTL ENERGY` | رجع إلى البيت لأن الطاقة قاربت حد الاحتياط |
 | `HIMA MANUAL / AUTO BACK` | الطيار أخذ التحكم، ثم أعاده |
 
-> جُرّب في محاكي أردو بايلوت الرسمي بطائرة VTOL، والجيتسون يتكلم معه بالبرنامج نفسه، بحيوانات ومركبات افتراضية تُرى فقط إذا كانت تحت الكاميرا. القطيع: ترك الطريق وتحول إلى العمودي في **أقل من ثانية**، ووقف فوقه **101 ثانية** وتحرك معه مرتين وهو يرعى، ثم رجع للطريق من حيث تركه. المركبة: وقف فوقها، ولما مشت **3 م/ث** لحقها بـ 23 حركة صغيرة حتى ابتعدت عن القطيع. والمحاكي كشف خطأ وصُحّح: في أول تجربة كان الدرون يقف حيث رأى المركبة آخر مرة، فخرجت من الصورة وفقدها؛ صار يقف **3 ثوانٍ أمامها** ويمضي إلى حيث كانت ذاهبة. وعندما أُسكت الجيتسون رجع الطيار الآلي إلى البيت بعد **5.1 ثانية**. والحوم مكلف: الوقت المحجوز يكفي قرابة **5 دقائق** وقوف في الرحلة، ونفد في تجربة بعد قطيع ومركبة وقطيع.
+> **التجربة في المحاكي**
+>
+> جُرّب كاملًا في محاكي أردو بايلوت الرسمي (ArduPlane 4.7.2، طائرة VTOL)، والكاميرا المائلة في حلقة مغلقة: الصور تُرسم من صور حيوانات حقيقية مقصوصة فوق أرض محاكاة، والجيتسون يحللها بالبرنامج نفسه. طريق اليوم 41.7 كم، والريح 4 م/ث، وعلى الطريق أربع مجموعات. في رحلة العرض (رقم 14، وهي في لوحة المحطة):
+>
+> - **A** (6 مها وسيارة): عدّ 5 وهو واقف، والسيارة على 19 مترًا من القطيع، فأرسل التنبيه ولاحقها.
+> - **I** (مها وحدها): قائمة المراقبة، ثم `INJ2`، ثم `INJ3`، ثم صورة الـ 10 أمتار، ومكانها على بعد **0.8 متر** من مكان الحيوان الحقيقي.
+> - **R** (4 مها تهرب): `DISTURB 2` بعد 15 ثانية من وقوف الدرون.
+> - **K** (5 ريم): قطيع من 2، ثم اللفة 360.
+> - لا إزعاج كاذب. أقرب ما وصل إلى قطيع وهو يراقبه **46 مترًا**، على ارتفاع 60 مترًا. وكان القطيع داخل عرض الصورة 96 % من وقت المراقبة (A) و76 % (K). وهبط عموديًا بعد 1,623 ثانية.
+>
+> الحدود: العدّ أقل من الحقيقة غالبًا، لأن الكاشف على 60 مترًا يلقى بعض الريم فقط. والطريق نفسه يمر فوق القطعان وقت البحث على 80 مترًا قبل أن يعرف أنها هناك، وفي الرجوع للطريق مرّ على بعد 20 إلى 24 مترًا من قطيع على ارتفاع 70 مترًا. والزيارات قُصّرت في المحاكي (150 و330 ثانية بدل 12 و30 دقيقة). وفي تجربة سابقة أُسكت الجيتسون، فرجع الطيار الآلي إلى البيت بعد **5.1 ثانية**.
 
 <p align="left"><sub><a href="#ar-toc">↑ الفهرس</a></sub></p>
 
@@ -246,7 +270,7 @@ Qassim University, Computer Science Department. Graduation Project.
 
 ### 8. الحسابات: أين الحيوان وماذا يفعل
 
-> **باختصار:** من مكان المربع في الصورة، ومن موقع الدرون وارتفاعه واتجاهه، يحسب النظام مكان الحيوان على الأرض بالأمتار. ومن تغيّر المكان يعرف هل الحيوان يرعى أو يمشي أو يركض، وهل هو قريب من الدرون أو بعيد عن قطيعه.
+> **باختصار:** من مكان المربع في الصورة، ومن موقع الدرون وارتفاعه واتجاهه وميل الكاميرا، يحسب النظام مكان الحيوان على الأرض بالأمتار. ومن تغيّر المكان يعرف هل الحيوان يرعى أو يمشي أو يركض، وهل هو قريب من الدرون أو بعيد عن قطيعه.
 
 | البند | التفاصيل |
 |---|---|
@@ -441,14 +465,14 @@ Qassim University, Computer Science Department. Graduation Project.
 | البند | التفاصيل |
 |---|---|
 | **Overview** | المجاميع، والتتبعات في كل رحلة حسب النوع، والحالات من الأخطر، والرسوم اليومية، وجدول الرحلات، والأحداث، ومرشح للتواريخ. |
-| **Mission** | رحلة واحدة، مع زر لطباعة التقرير. تبويباتها: **Report:** التقرير كما في المرحلة 13، ونتيجة فحوصه، وتحته جدول الأماكن (البيانات خلف التقرير)، والرسائل المرسلة في الجو على خط زمني مع تأخر وصولها.؛ **Animals** و**Timeline:** حالة كل حيوان وسلوكه، وأحداثه على خط زمني مع التنبيهات.؛ **Map:** مسار الدرون ونقطة لكل حيوان، مع تكبير ونسخ GPS.؛ **Images & clips:** المقاطع تُشغَّل ومربعات الكاشف عليها، والصور بعارض فيه تكبير.؛ **Flight log** و**Files**. |
+| **Mission** | رحلة واحدة، مع زر لطباعة التقرير. تبويباتها: **Report:** التقرير كما في المرحلة 13، ونتيجة فحوصه، وتحته جدول الأماكن (البيانات خلف التقرير)، والرسائل المرسلة في الجو على خط زمني مع تأخر وصولها.؛ **Animals** و**Timeline:** حالة كل حيوان وسلوكه، وأحداثه على خط زمني مع التنبيهات.؛ **Map:** مسار الدرون ونقطة لكل حيوان فوق صورة الأقمار لمنطقة الرحلة، مع تكبير ونسخ GPS. الصورة ليست من الرحلة نفسها، وزر Satellite يخفيها.؛ **Images & clips:** المقاطع تُشغَّل ومربعات الكاشف عليها، والصور بعارض فيه تكبير.؛ **Flight log** و**Files**. |
 | **Compare** | حتى **6** رحلات أو أيام جنبًا إلى جنب، ولكل واحدة لون ثابت في كل الرسوم. |
 | **Review** | الصور التي لم يتأكد منها الكاشف، للمراجعة والتصنيف. |
-| **Route** | محرر الطريق قبل الإقلاع (المرحلة 3). يفتح وحده إذا كان طريق ينتظر. |
+| **Route** | محرر الطريق قبل الإقلاع (المرحلة 3). يفتح وحده إذا كان طريق ينتظر. وزر **Practice editing** يفتحه بلا درون للتدريب والعرض، ولا يُرسل شيئًا. |
 
 > **رحلات افتراضية حتى لا تفتح فارغة**
 >
-> في الأرشيف دائمًا رحلة محاكاة (**27 دقيقة**، بتقرير من النموذج) و**8** رحلات اصطناعية للمقارنة. كلها معلّمة «Virtual»، وتخرج من المجاميع أول ما تصل رحلة حقيقية. واللوحة تفتح على أحدث رحلة، أو على Route إذا كان طريق ينتظر.
+> في الأرشيف دائمًا رحلة محاكاة (**27 دقيقة**، وهي رحلة الكاميرا المائلة في المرحلة 5، وتقريرها من القالب لأن نموذج اللغة كان مطفأ فيها) و**8** رحلات اصطناعية للمقارنة. كلها معلّمة «Virtual»، وتخرج من المجاميع أول ما تصل رحلة حقيقية. واللوحة تفتح على أحدث رحلة، أو على Route إذا كان طريق ينتظر.
 
 > أول فتح بعد تشغيل المحطة يأخذ نحو **7 ثوانٍ** لأنها تفحص بصمة كل ملف في الأرشيف، ثم يصير فوريًا.
 
@@ -460,7 +484,7 @@ Qassim University, Computer Science Department. Graduation Project.
 
 ### 16. ما أثبتته المحاكاة وما لم يثبت بعد
 
-> **باختصار:** جرّبنا النظام كاملًا في رحلة محاكاة طولها 27 دقيقة ونصف، فيها 25 حيوانًا نعرف حقيقتها. النتائج جيدة، لكن الدرون الحقيقي والجيتسون الحقيقي لم يُجرَّبا بعد.
+> **باختصار:** جرّبنا التحليل كاملًا في رحلة محاكاة طولها 27 دقيقة ونصف، فيها 25 حيوانًا نعرف حقيقتها، وجرّبنا الطيران الذاتي بالكاميرا المائلة في رحلات أخرى (نتائجها في المرحلة 5). النتائج جيدة، لكن الدرون الحقيقي والجيتسون الحقيقي لم يُجرَّبا بعد.
 
 #### الرحلة التجريبية (data2)
 
@@ -502,10 +526,11 @@ Qassim University, Computer Science Department. Graduation Project.
 | الجانب | ما ينقصه |
 |---|---|
 | **الجهاز والطيران** | لم يُجرَّب على جيتسون حقيقي، ولا في طيران فعلي. |
-| **السرعة** | سرعة تحليل الصورة على الجيتسون غير مقيسة. وعلى جهاز غير الجهاز الأساسي المطلوب (الجيتسون) كان الوسيط 58 مللي ثانية للصورة. |
+| **السرعة** | سرعة تحليل الصورة على الجيتسون غير مقيسة. وعلى جهاز غير الجهاز الأساسي المطلوب (الجيتسون) كان الوسيط 58 مللي ثانية للصورة. وسرعة البحث (إطاران في الثانية على الأقل مع التكبير) تُقاس على الجيتسون عند التسخين، ولم تُقس بعد. |
 | **الصغار** | لا توجد صور من فوق لصغار المها والريم، فدقة تمييز الصغير غير مقيسة. |
-| **التخطيط والقرار في الجو** | مبنيان على مواصفات طائرة مفترضة، وجُرّبا في المحاكي فقط بحيوانات ومركبات افتراضية، لا بصور حقيقية من الجو. |
+| **التخطيط والقرار في الجو** | مبنيان على مواصفات طائرة مفترضة، وجُرّبا في المحاكي فقط. صور الكاميرا هناك مرسومة من صور حيوانات حقيقية مقصوصة فوق أرض محاكاة، لا صور من الجو، والعدّ وهو واقف كان أقل من الحقيقة غالبًا. |
 | **الراديو** | عرض الطريق عبر الراديو جُرّب بطيار آلي بديل فقط، لا براديو حقيقي. |
+| **عصا الاتجاه** | جُرّبت مع ريموت محاكى في المحاكي فقط، لا مع ريموت ومستقبل حقيقيين. |
 | **التقرير واللوحة** | جُرّبا على جهاز غير الأجهزة الأساسية المطلوبة فقط (الجيتسون للتقرير، وحاسوب المحطة للوحة). |
 
 <p align="left"><sub><a href="#ar-toc">↑ الفهرس</a></sub></p>
@@ -568,11 +593,11 @@ This page follows the flight step by step: the parts, how the drone plans its ro
 
 > **In short:** the camera films, the Jetson understands the image, the Pixhawk flies the drone and gives its position, and the radio carries short messages to the pilot.
 
-Hima's goal is a fully autonomous drone, with manual control optional. Before take-off Hima plans the flight route by itself and shows it to the station (stage 3). In the air the autopilot (ArduPilot on the Pixhawk) flies this route, while the Jetson watches, computes and sends alerts, and decides when to leave the route to hover over a herd or follow a vehicle near it (stage 5). After landing the package moves to the station and a dashboard in the browser shows it (stage 15).
+Hima's goal is a fully autonomous drone, with manual control optional. Before take-off Hima plans the flight route by itself and shows it to the station (stage 3). In the air the autopilot (ArduPilot on the Pixhawk) flies this route, while the Jetson watches, computes and sends alerts, and decides when to leave the route to watch a herd from the side or follow a vehicle near it (stage 5). After landing the package moves to the station and a dashboard in the browser shows it (stage 15).
 
 | Part | Role | Specs |
 |---|---|---|
-| **Camera** | Points straight down, because every calculation assumes it looks at the ground from above. | `USB · Full HD` |
+| **Camera** | Tilted **45°** forward from straight down, so it sees the ground ahead of the drone; the animal's place on the ground is computed with this tilt. | `USB · Full HD` |
 | **Jetson Orin** | The drone computer. It runs the animal detection, the analysis and the language models, all without internet. | `JetPack 6 · Ubuntu 22.04 · Python 3.10` |
 | **Pixhawk** | The autopilot. It flies the route Hima planned, keeps the drone inside the reserve, gives the Jetson its position, altitude and heading, and carries our messages to the ground. | `TELEM2 · MAVLink 2` |
 | **Telemetry radio** | Links the Pixhawk to the ground station in the air. It is slow, so it carries only short text messages. | `STATUSTEXT ≤ 50 B` |
@@ -625,9 +650,9 @@ One program called "the launcher" recognises the device, installs what is missin
 
 The plan is computed on the Jetson from the real reserve boundary and the record of past flights, then handed to the autopilot as files it understands: the route and the fence. There is no AI in the plan; it is all numbers and fixed rules.
 
-| **11,270 km²** | **70 points** | **49 km** | **11 points** |
+| **11,270 km²** | **70 points** | **42 km** | **11 points** |
 |---|---|---|---|
-| Area of the reserve from its official boundary. The published figure is 11,269; the difference is under one in ten thousand | For the fence, the most the autopilot accepts. It stays entirely inside the boundary | Length of one flight's route, reaching up to 24.6 km from the launch point | Proposed launch points that put 99.5 % of the reserve within reach of a flight. One flight reaches 10 to 20 % of it |
+| Area of the reserve from its official boundary. The published figure is 11,269; the difference is under one in ten thousand | For the fence, the most the autopilot accepts. It stays entirely inside the boundary | Length of one flight's route from the main launch point | Proposed launch points that put 99.5 % of the reserve within reach of a flight. One flight reaches 10 to 20 % of it |
 
 | Item | Details |
 |---|---|
@@ -635,13 +660,13 @@ The plan is computed on the Jetson from the real reserve boundary and the record
 | **Fence** | The boundary has 6,782 points and the autopilot accepts 70. It is simplified to 70 points, then pulled **200 metres** inward so no part of it leaves the reserve, and the program checks this before every plan. |
 | **Cells** | The reserve is divided into about **45,000 cells**, each 500 × 500 metres. The route stays at least **500 metres** inside the fence. |
 | **Score of each cell** | Three things are added: how long since the drone passed over it (complete after **14 days**; a cell never visited gets the full score); closeness to past poaching incidents (an incident loses half its weight every **year**); closeness to herds that were seen (a sighting loses half its weight every **30 days**, because herds move). |
-| **Energy** | The aircraft is a five-rotor VTOL. Its specs are assumed until the design is approved: **100 minutes** of forward flight at **18 m/s**, so one flight reaches 10 to 20 % of the reserve (because the gazelles are not in all of it). A quarter of the battery is never planned (reserve), vertical take-off and landing cost 4 times as much, and **30 %** of the flight time is kept for following herds. What remains is a 49 km route. |
+| **Energy** | The aircraft is a five-rotor VTOL. Its specs are assumed until the design is approved: **100 minutes** of forward flight at **18 m/s**, so one flight reaches 10 to 20 % of the reserve (because the gazelles are not in all of it). A quarter of the battery is never planned (reserve), vertical take-off and landing cost 4 times as much, and **40 %** of the flight time is kept for what the drone finds in the air: herds, candidate checks and visits to an injured animal. What remains is a route of about 42 km. |
 | **Choosing the route** | A loop that starts at the launch point and returns to it. At each step the program adds the cell that gives the highest score per extra metre, counting every new cell the route passes over. It tries starting from each of the 12 best cells and picks the loop with the highest score. If poaching happened far away, the route stretches to reach it. |
-| **Output** | The route file for the autopilot (vertical take-off to 40 metres, flight at **60 metres** between points, then vertical landing at the launch point), the fence file and its values, and a picture of the plan. |
+| **Output** | The route file for the autopilot (vertical take-off to 40 metres, flight at **80 metres** between points, then vertical landing at the launch point), the fence file and its values, and a picture of the plan. |
 
 > **One flight does not cover the reserve**
 >
-> At 60 metres the camera sees a strip only **25.5 metres** wide, so one flight scans about **1.25 km²** with the camera and reaches **24.6 km** from the launch point, which means it picks its route from 10 to 20 % of the reserve. So the route passes over cells on the way, the system remembers what it passed over, and the next flight goes elsewhere. We proposed 11 launch points the drone is driven to by car, and the system picks the best one each day. The team moves each point to the nearest road or ranger post.
+> At 80 metres the tilted camera sees a strip about **48 metres** wide, centred 113 metres ahead of the drone, so one flight scans about **2 km²** with the camera and picks its route from 10 to 20 % of the reserve. So the route passes over cells on the way, the system remembers what it passed over, and the next flight goes elsewhere. We proposed 11 launch points the drone is driven to by car, and the system picks the best one each day. The team moves each point to the nearest road or ranger post.
 
 #### The route at the station before take-off
 
@@ -652,6 +677,7 @@ After the drone plans its route and uploads it to the autopilot, it shows it to 
 - **Satellite images:** Sentinel-2 images from 2025 (EOxCloudless): one of the whole reserve at about **69 metres** per pixel, and one of the area of the main launch point at about **9 metres**. Their licence is non-commercial, and their source appears under the map. How well they line up with the ground has not been measured against a known point.
 - Points can be dragged, added and deleted, and clicking a point, a leg or any spot gives its **GPS** position. Problems show at once: outside the fence, close to it, close to the landing spot, or a route longer than the battery.
 - "Check" checks the route the same way the drone does. The drone checks it again by itself; if it fails, it rejects it, goes back to its own route and tells the station why.
+- **Practice editing:** a button at the top right of the page opens the same editor with no drone, no waiting route and no earlier flight, to show how editing works. The plan is today's plan from the drone's own planner, "Check" checks it like a real route, and nothing is written or sent to any drone.
 
 > The first 60-minute plan was tried in ArduPilot's official simulator with a VTOL aircraft: it accepted the fence and the route, took off and flew **14 of 14** points in 23 minutes, stayed inside the fence the whole time, and landed **10 centimetres** from the launch point. The simulator found two mistakes before take-off, and both were fixed: the fence margin was larger than the altitude ceiling, and the last point was too close to the landing spot.
 
@@ -695,35 +721,58 @@ After the drone plans its route and uploads it to the autopilot, it shows it to 
 
 ### 5. During the flight: the drone decides on its own
 
-> **In short:** the drone flies its route; if it sees a herd, it leaves the route and hovers over it vertically like a helicopter, moving a little with it, then goes back. If it sees a vehicle very close to a herd, it hovers over it and follows it until it moves away, taking a photo every 3 seconds. When the energy runs low it returns. The pilot can take control at any moment.
+> **In short:** the drone flies its route at 80 metres with the camera tilted forward. When it sees a herd it stops 60 metres from it, at 60 metres altitude, with the herd in the middle of the picture, and never flies over it. It counts the herd and watches it for a minute, turns 360° to look for vehicles around it, then goes back to the route line. A lone animal gets two more visits to see whether it is still in the same place. If it sees a vehicle near a herd it follows it, and when the energy runs low it returns. The pilot can take control at any moment.
 
-After every analysed image the Jetson decides with fixed rules, then gives the autopilot one command: "go to this point", "go back to the route" or "return home". There is no AI in the decision, and the autopilot's fence stays above everything.
+After every analysed image the Jetson decides with fixed rules, then gives the autopilot one command: "go to this point", "go back to the route" or "return home". There is no AI in the decision, and the autopilot's fence stays above everything. The Jetson also turns the drone's nose (and the camera with it) toward the target through the radio's yaw channel, as a pilot would, because ArduPilot refuses the yaw command in guided VTOL flight.
 
-| **30 %** | **5 minutes** | **200 m** | **5 seconds** |
+| **40 %** | **1 minute** | **60 m** | **5 seconds** |
 |---|---|---|---|
-| Of the flight time kept for herds, so the route always has enough | The longest watch over one herd, and it does not return to it within half an hour | A vehicle is followed only at this distance from a herd or closer. At 30 metres an immediate alert is sent | Without a heartbeat from the Jetson, and the drone returns home by itself |
+| Of the flight time kept for herds, candidates and visits, so the route always has enough | Watching one herd (2 minutes near a past incident), and it does not return to it within half an hour | Between the drone and the herd's centre while it watches, so the herd sits in the middle of the picture | Without a heartbeat from the Jetson, and the drone returns home by itself |
 
 | Item | Details |
 |---|---|
-| **Route** | The autopilot flies the plan by itself (AUTO mode). The Jetson only watches. |
-| **Herd** | Two or more animals, each within **100 metres** of the next. The drone goes to its centre, switches to vertical flight and hovers over it. The image at 60 metres covers only 25.5 × 14.3 metres, so when the herd's centre moves **8 metres** away the drone makes a small move to it. Hovering costs **4 times** the energy, and is counted that way against the reserved time. If the herd is gone for a minute, 5 minutes pass, or the reserved time runs out, it goes back to the route where it left it. |
-| **Vehicle** | All vehicles are one class (no information yet about the reserve's own vehicles). A vehicle is followed only when it is **200 metres** or less from a herd, and it comes before the herd. At **30 metres** or less the drone sends `HIMA VEH CLOSE` to the station at once. It hovers over the vehicle and follows it with no time limit, until it is more than 250 metres from the herd for 20 seconds, is gone for a minute, or the energy runs out. It saves **one photo every 3 seconds**; they are never deleted and go with the package after landing. |
+| **Route** | The autopilot flies the plan by itself (AUTO mode) at 80 metres while the Jetson searches. The image centre is 113 metres ahead of the drone and the image is 48 metres wide on the ground. The analysis runs at no less than 2 images per second: before take-off the Jetson picks the largest image enlargement that keeps this speed, and lowers it one step in flight if it slows down. |
+| **Candidate** | An animal seen in 3 images within 3 seconds at the same place while searching high. At most one candidate per kilometre. The drone goes back to a point 400 metres before it (into the wind if there is wind), comes down to 60 metres with the candidate on its nose, and stops as a VTOL 60 metres from it. A herd: it watches it. One animal: it counts for 8 seconds while stopped, and if it is still one, the animal goes on the watch list. Nothing: a false candidate. If not enough of the reserved time is left, the candidate is only logged with its photo and place. |
+| **Herd** | Two or more animals, each within **100 metres** of the next. The drone switches to vertical flight and stops **60 metres** from the herd's centre. If it sees the herd closer than its stopping distance, it starts from a point 300 metres before the stop point, on a way that stays 150 metres from the herd. In wind of 2 m/s or more it stops on the downwind side, nose into the wind. While watching it keeps 60 metres from the centre in steps of at most 8 metres: if the herd walks under it, it backs off; if the herd walks away, it follows. A big herd is first flown in lines 30 metres apart, then the drone flies a quarter circle around it with the nose on the centre, then hovers for a minute. It counts the herd while stopped, from the animals' places on the ground. Hovering costs **4 times** the energy and is counted that way against the reserved time. In wind of 8 m/s or more it only hovers. |
+| **360° turn** | After each herd, from the same watching point, it climbs to 80 metres (120 for an important herd) and turns one full circle, about 25° per second, to look for vehicles around the herd. Then it goes back to the route. |
+| **Disturbance** | Judged from how the herd reacts, not from distance. The animals walk away or bunch together: it stops circling, holds still and climbs 20 metres (level 1). Two or more run away faster than 3 m/s, or leave the top of the picture moving away: it leaves the herd and does not come back for half an hour (level 2). |
+| **Injured animal** | A lone animal goes on the watch list (at most 3 per flight). After 12 minutes the drone comes back: if the animal is in the same place (10 metres or less), that is `INJ2`, with the photos. About 30 minutes after the first sighting it comes back a third time: `INJ3`. Then it comes down vertically, stops at 25 metres to locate the animal again, then at 10 metres altitude, 10 metres short of it, nose on it, for 10 seconds for a clear photo. If the animal gets up it climbs at once and the alert is withdrawn. A visit is skipped when going there and back is more than 2 kilometres. |
+| **Vehicle** | All vehicles are one class (no information yet about the reserve's own vehicles). A vehicle is followed only when it is **200 metres** or less from a herd, and it comes before the herd. At **30 metres** or less the drone sends `HIMA VEH CLOSE` to the station at once. It watches the vehicle from 60 metres like a herd, 3 seconds ahead of it when it drives, and follows it with no time limit, until it is more than 250 metres from the herd for 20 seconds, is gone for a minute, or the energy runs out. It saves **one photo every 3 seconds**; they are never deleted and go with the package after landing. A herd it has seen stays in its memory for an hour, and the 200 metres grow by 100 metres for every 10 minutes since it was seen, because the herd moves. |
+| **Back to the route** | After a herd, a candidate or a visit, if it is more than 40 metres from the route line, it flies to a point on the line 400 metres ahead, then continues the plan in AUTO. Before this it flew straight to the next waypoint, and in one trial passed 124 metres from a herd without seeing it. |
 | **Energy** | Every second the Jetson computes the time left minus the way home minus the landing. If less than **two minutes** remain, or the battery is at **30 %**, it returns home. |
-| **Pilot** | If the pilot selects a mode the Jetson did not ask for, the Jetson goes quiet and sends no command until the pilot sets AUTO again. |
+| **Pilot** | If the pilot selects a mode the Jetson did not ask for, the Jetson goes quiet and sends no command until the pilot sets AUTO again. The pilot takes control with the mode switch: while the Jetson holds the yaw channel the pilot's yaw stick has no effect on it, and a mode change gives it back at once. If the Jetson hangs, its last value stays for 3 seconds. |
 | **Jetson failure** | The Jetson sends a heartbeat every second. If it stops for **5 seconds**, the autopilot returns home by itself (a feature of ArduPilot itself, not of our program). |
-| **Before arming** | The Jetson finds the launch point from the drone's position, plans today's route, uploads it to the autopilot, then reads back the safety values (the fence, and return when the Jetson fails). If one value differs, there is no flight. |
+| **Before arming** | The Jetson finds the launch point from the drone's position, plans today's route, uploads it to the autopilot, then reads back the safety values (the fence, and return when the Jetson fails). If one value differs, there is no flight. If the autopilot reports wind of 6 m/s or more, the drone waits 5 minutes for the station's answer, and without one it does not fly. |
 
 | Autonomy message | Meaning |
 |---|---|
 | `HIMA PLAN …` | Today's route was shown to the station. After the minute it sends what happened: the route was edited, the edit was rejected, and which of the two routes it flew |
-| `HIMA FOLLOW HERD 6` | Left the route to hover over a herd of 6 animals |
+| `HIMA WIND 7MS CONFIRM TO FLY` | Wind of 6 m/s or more before take-off: it does not fly without the station's answer |
+| `HIMA SEARCH 1.8FPS X1.75` | The search analysis fell below 2 images per second, so the enlargement went down one step |
+| `HIMA CAND LOGGED` | A candidate logged with its photo and place only, because the reserved time is not enough to check it |
+| `HIMA FOLLOW HERD 6` | Left the route to watch a herd of 6 animals |
+| `HIMA HERD COUNT 5` | The herd's count while stopped |
+| `HIMA WATCH …` | A lone animal went on the watch list |
+| `HIMA STILL INJ2 …` | At the visit it is still in the same place: `INJ2`, then `INJ3` |
+| `HIMA DISTURB 1` / `2` | The herd walks away or bunches (1), or runs away (2) |
 | `HIMA FOLLOW VEH` | Following a vehicle near a herd |
 | `HIMA VEH CLOSE 25m` | The vehicle is 25 metres from the herd (30 metres or less) |
-| `HIMA RESUME …` | Back on the route, with the reason: 5 minutes ended, the target was lost, the reserved time ran out, the vehicle moved away, or the position was lost |
+| `HIMA RESUME …` | Back on the route, with the reason: time ended, the target was lost, the reserved time ran out, the vehicle moved away, the herd was disturbed, or the position was lost |
+| `HIMA ROUTE BACK` | Back on the planned route line |
 | `HIMA RTL ENERGY` | Returned home because the energy came close to the reserve limit |
 | `HIMA MANUAL / AUTO BACK` | The pilot took control, then gave it back |
 
-> Tried in ArduPilot's official simulator with a VTOL aircraft, with the Jetson talking to it through the same program, and virtual animals and vehicles that are seen only when they are under the camera. The herd: it left the route and switched to vertical flight in **under a second**, hovered over it for **101 seconds** and moved with it twice while it grazed, then went back to the route where it left it. The vehicle: it hovered over it, and when it drove off at **3 m/s** it followed with 23 small moves until the vehicle was away from the herd. The simulator found a mistake that was fixed: in the first trial the drone hovered where it last saw the vehicle, so the vehicle left the image and was lost; now it hovers **3 seconds ahead of it** and moves to where it was heading. When the Jetson was silenced, the autopilot returned home after **5.1 seconds**. Hovering is costly: the reserved time is enough for about **5 minutes** of hovering per flight, and in one trial it ran out after a herd, a vehicle and a herd.
+> **The trial in the simulator**
+>
+> Tried in full in ArduPilot's official simulator (ArduPlane 4.7.2, a VTOL aircraft) with the tilted camera in a closed loop: the images are drawn from cut-out photos of real animals on simulated ground, and the Jetson analyses them with the same program. Today's route was 41.7 km, the wind 4 m/s, with four groups on the route. In the demo flight (number 14, the one in the station dashboard):
+>
+> - **A** (6 oryx and a car): counted 5 while stopped, the car 19 metres from the herd, so it sent the alert and followed the car.
+> - **I** (a lone oryx): the watch list, then `INJ2`, then `INJ3`, then the 10-metre photo, taken **0.8 metres** from the animal's true place.
+> - **R** (4 oryx that run off): `DISTURB 2` 15 seconds after the drone stopped.
+> - **K** (5 reem): a herd of 2, then the 360° turn.
+> - No false disturbance. The closest it came to a herd while watching was **46 metres**, at 60 metres altitude. The herd was within the picture's width 96 % of the watching time (A) and 76 % (K). It landed vertically after 1,623 seconds.
+>
+> Limits: the count is usually lower than the truth, because at 60 metres the detector finds only some of the reem. The route itself passes over herds while searching at 80 metres, before the drone knows they are there, and on the way back to the route it passed 20 to 24 metres from a herd at 70 metres altitude. The visits were shortened in the simulator (150 and 330 seconds instead of 12 and 30 minutes). In an earlier trial the Jetson was silenced, and the autopilot returned home after **5.1 seconds**.
 
 <p align="right"><sub><a href="#en-toc">↑ Contents</a></sub></p>
 
@@ -775,7 +824,7 @@ After every analysed image the Jetson decides with fixed rules, then gives the a
 
 ### 8. The calculations: where the animal is and what it is doing
 
-> **In short:** from where the box is in the image, and from the drone's position, altitude and heading, the system computes where the animal is on the ground, in metres. From how that place changes it knows whether the animal is grazing, walking or running, and whether it is close to the drone or far from its herd.
+> **In short:** from where the box is in the image, and from the drone's position, altitude and heading and the camera's tilt, the system computes where the animal is on the ground, in metres. From how that place changes it knows whether the animal is grazing, walking or running, and whether it is close to the drone or far from its herd.
 
 | Item | Details |
 |---|---|
@@ -970,14 +1019,14 @@ It runs on the same PC only, and opens only files inside the mission folder. It 
 | Item | Details |
 |---|---|
 | **Overview** | The totals, the tracks per flight by species, the statuses from most serious, the daily charts, the flights table, the events, and a date filter. |
-| **Mission** | One flight, with a button to print the report. Its tabs: **Report:** the report as in stage 13, the result of its checks, the table of places under it (the data behind the report), and the messages sent in the air on a timeline with their delivery delay; **Animals** and **Timeline:** each animal's status and behaviour, and its events on a timeline with the alerts; **Map:** the drone's path and one point per animal, with zoom and GPS copy; **Images & clips:** the clips play with the detector's boxes on them, and the images open in a viewer with zoom; **Flight log** and **Files**. |
+| **Mission** | One flight, with a button to print the report. Its tabs: **Report:** the report as in stage 13, the result of its checks, the table of places under it (the data behind the report), and the messages sent in the air on a timeline with their delivery delay; **Animals** and **Timeline:** each animal's status and behaviour, and its events on a timeline with the alerts; **Map:** the drone's path and one point per animal over the satellite image of the flight's area, with zoom and GPS copy. The image is not from the flight itself, and a Satellite button hides it; **Images & clips:** the clips play with the detector's boxes on them, and the images open in a viewer with zoom; **Flight log** and **Files**. |
 | **Compare** | Up to **6** flights or days side by side, each with a fixed colour in every chart. |
 | **Review** | The images the detector was not sure about, for review and labelling. |
-| **Route** | The route editor before take-off (stage 3). It opens by itself when a route is waiting. |
+| **Route** | The route editor before take-off (stage 3). It opens by itself when a route is waiting. A **Practice editing** button opens it with no drone, for practice and demonstration, and sends nothing. |
 
 > **Virtual flights so it never opens empty**
 >
-> The archive always has one simulated flight (**27 minutes**, with a report from the model) and **8** synthetic flights for comparison. All are marked "Virtual", and they leave the totals as soon as a real flight arrives. The dashboard opens on the newest flight, or on Route when a route is waiting.
+> The archive always has one simulated flight (**27 minutes**, the tilted-camera flight from stage 5, with its report from the template because the language model was off in it) and **8** synthetic flights for comparison. All are marked "Virtual", and they leave the totals as soon as a real flight arrives. The dashboard opens on the newest flight, or on Route when a route is waiting.
 
 > The first opening after the station starts takes about **7 seconds**, because it checks the fingerprint of every file in the archive; after that it is instant.
 
@@ -989,7 +1038,7 @@ It runs on the same PC only, and opens only files inside the mission folder. It 
 
 ### 16. What the simulation proved and what is not proven yet
 
-> **In short:** we tried the whole system in a simulated flight 27 and a half minutes long, with 25 animals whose truth we know. The results are good, but the real drone and the real Jetson have not been tried yet.
+> **In short:** we tried the whole analysis in a simulated flight 27 and a half minutes long, with 25 animals whose truth we know, and the autonomous flight with the tilted camera in other flights (results in stage 5). The results are good, but the real drone and the real Jetson have not been tried yet.
 
 #### The test flight (data2)
 
@@ -1031,10 +1080,11 @@ Time from take-off (minutes:seconds).
 | Area | What is missing |
 |---|---|
 | **Hardware and flight** | Not tried on a real Jetson, or in real flight. |
-| **Speed** | The image analysis speed on the Jetson is not measured. On a device other than the required one (the Jetson) the median was 58 ms per image. |
+| **Speed** | The image analysis speed on the Jetson is not measured. On a device other than the required one (the Jetson) the median was 58 ms per image. The search speed (at least 2 images per second with the enlargement) is measured on the Jetson at warm-up and has not been measured yet. |
 | **Young animals** | There are no images from above of oryx and gazelle young, so how well the young is told apart is not measured. |
-| **Planning and in-flight decisions** | Built on assumed aircraft specs, and tried only in the simulator with virtual animals and vehicles, not with real images from the air. |
+| **Planning and in-flight decisions** | Built on assumed aircraft specs, and tried only in the simulator. The camera images there are drawn from cut-out photos of real animals on simulated ground, not taken from the air, and the count while stopped was usually lower than the truth. |
 | **Radio** | Showing the route over the radio was tried only with a stand-in autopilot, not a real radio. |
+| **Yaw stick** | Tried only with a simulated radio in the simulator, not with a real radio and receiver. |
 | **Report and dashboard** | Tried only on devices other than the required ones (the Jetson for the report, the station PC for the dashboard). |
 
 <p align="right"><sub><a href="#en-toc">↑ Contents</a></sub></p>

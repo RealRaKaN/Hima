@@ -54,6 +54,47 @@ def flight_event_rows(log: dict[str, Any]) -> list[dict[str, Any]]:
     return sorted(rows, key=lambda r: (r["t"], r["what"]))
 
 
+def autonomy_view(log: dict[str, Any]) -> dict[str, Any] | None:
+    """What the drone decided on its own, as written in the flight log: the route it planned,
+    herds and vehicles it followed (stand-off, arc, hover, 360 spin), candidates it passed over again lower, the
+    single animals it put on the watch list and came back to (INJ1 to INJ3, the 10 m photo), and the herds'
+    reactions to it. Nothing is recomputed."""
+    a = (log.get("flight") or {}).get("autonomy")
+    if not a:
+        return None
+    b = a.get("behaviour") or {}
+    p = a.get("plan") or {}
+    follows = []
+    for i, f in enumerate(b.get("follows") or [], 1):
+        follows.append({"n": i, "kind": "herd" if f.get("kind") == "FOLLOW_HERD" else "vehicle",
+                        "start_t": f.get("start_t"), "end_t": f.get("end_t"), "why": f.get("why"),
+                        "animals": f.get("n"), "at": f.get("at"), "spent_s": f.get("spent_s"),
+                        "hover_s": f.get("hover_s"), "spin": f.get("spin"), "spin_s": f.get("spin_s"),
+                        "end_why": f.get("end_why"), "reactions": len(f.get("reactions") or []),
+                        "approach": f.get("approach"), "spin_at": f.get("spin_at")})
+    cands = b.get("candidates") or []
+    checks = [{"t": c.get("t"), "frames": c.get("frames"), "best_conf": c.get("best_conf"), "x": c.get("x"),
+               "y": c.get("y"), "result": c.get("result", "open"), "spent_s": c.get("spent_s"),
+               "end_t": c.get("end_t")} for c in cands if c.get("visit") is None]
+    watch = [{"id": w["id"], "species": w.get("species"), "t1": w.get("t1"), "stage": w.get("stage"),
+              "state": w.get("state"), "x": w.get("x"), "y": w.get("y"), "photo_t": w.get("photo_t"),
+              "visits": w.get("visits") or [], "photo_at": w.get("photo_at")} for w in b.get("watch") or []]
+    up = p.get("upload") or {}
+    return {"active": a.get("active"), "reason": a.get("reason"),
+            "plan": {"launch": p.get("launch"), "route_km": p.get("route_km"), "targets": p.get("targets"),
+                     "patrol_min": p.get("patrol_min"), "herd_time_min": p.get("herd_time_min"),
+                     "mission_items": up.get("mission_items"), "uploaded": bool(up.get("mission") and up.get("fence")),
+                     "yaw_channel": (p.get("yaw_stick") or {}).get("channel"), "review": (p.get("review") or {}).get("used")},
+            "follow_spent_s": b.get("follow_spent_s"), "herd_budget_s": b.get("herd_budget_s"),
+            "hover_s": b.get("hover_s"), "animals_seen": b.get("animals_seen"),
+            "follows": follows, "candidates": checks, "watch": watch, "reactions": b.get("reactions") or [],
+            "rejoins": b.get("rejoins") or [],
+            "states": [{"t": s[0], "state": s[1], "why": s[2]} for s in (b.get("states") or [])][-300:],
+            "spins": sum(1 for f in follows if f["spin"] == "done"),
+            "photos": {k: (a.get(k) or {}).get("images", 0) for k in ("vehicle_photos", "candidate_photos",
+                                                                      "injured_photos")}}
+
+
 def window_rows(log: dict[str, Any]) -> list[dict[str, Any]]:
     w = log.get("windows") or {}
     rows = [{"window": e["window"], "trigger": e["trigger"]["kind"], "alert": e["trigger"]["alert"],

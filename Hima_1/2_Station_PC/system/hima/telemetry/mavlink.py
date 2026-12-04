@@ -53,7 +53,7 @@ PLANE_MODES = {0: "MANUAL", 1: "CIRCLE", 2: "STABILIZE", 3: "TRAINING", 4: "ACRO
                22: "QAUTOTUNE", 23: "QACRO", 24: "THERMAL", 25: "LOITER_ALT_QLAND", 26: "AUTOLAND"}
 PLANE_TYPES = {1} | set(range(19, 26))
 STREAMS = {"GLOBAL_POSITION_INT": 33, "ATTITUDE": 30, "GPS_RAW_INT": 24, "SYS_STATUS": 1, "SYSTEM_TIME": 2,
-           "HOME_POSITION": 242}
+           "HOME_POSITION": 242, "WIND": 168}
 
 
 class _Notes(io.TextIOBase):
@@ -103,6 +103,7 @@ class TelemetryReader:
     last_heartbeat: float | None = None              # wall clock (self.clock) of the autopilot's last HEARTBEAT
     gps: dict | None = None                          # fix_type, satellites
     battery: dict | None = None                      # remaining_pct, voltage_v
+    wind: dict | None = None                         # From_deg, speed_mps, at (the WIND message)
     texts_in: list[tuple[int, str]] = field(default_factory=list)   # STATUSTEXT seen from the autopilot
     vehicle_kind: str | None = None                  # "plane" (ArduPlane, VTOL quadplane) or "copter"
     mission_seq: int | None = None                   # MISSION_CURRENT: the mission item being flown
@@ -113,7 +114,9 @@ class TelemetryReader:
     def __post_init__(self):
         self.notes = _Notes()
         self.conn = mavutil.mavlink_connection(self.url, baud=self.baud, source_system=self.src_system,
-                                               source_component=self.src_component, dialect="common",
+                                               # ardupilotmega (a superset of common): WIND (168) is ArduPilot's
+                                               # own message; with "common" it was never decoded (SITL)
+                                               source_component=self.src_component, dialect="ardupilotmega",
                                                robust_parsing=True, autoreconnect=True)
         self._boot_ref: tuple[float, float] | None = None   # (autopilot s, wall s) of the newest timed message
         self._last_hb_sent = -1e9
@@ -185,6 +188,10 @@ class TelemetryReader:
                             "voltage_v": None if m.voltage_battery == 65535 else m.voltage_battery / 1000.0}
         elif typ == "STATUSTEXT":
             self.texts_in.append((m.severity, m.text))
+        elif typ == "WIND":
+            # ArduPilot's own wind estimate (ardupilotmega.xml WIND, 168): direction the wind comes FROM (deg),
+            # horizontal speed (m/s). The arc's downwind side, strong-wind limits, the launch confirmation
+            self.wind = {"from_deg": float(m.direction) % 360.0, "speed_mps": float(m.speed), "at": now}
         elif typ == "MISSION_CURRENT":
             self.mission_seq = m.seq
         elif typ == "COMMAND_ACK":
@@ -240,7 +247,7 @@ class TelemetryReader:
             raise ConnectionError("no autopilot HEARTBEAT yet")
         sysid, comp = self.autopilot
         rates = {"GLOBAL_POSITION_INT": position_hz, "ATTITUDE": position_hz, "GPS_RAW_INT": 2.0,
-                 "SYS_STATUS": 1.0, "SYSTEM_TIME": 1.0, "HOME_POSITION": 0.5}
+                 "SYS_STATUS": 1.0, "SYSTEM_TIME": 1.0, "HOME_POSITION": 0.5, "WIND": 1.0}
         for name, hz in rates.items():
             self.conn.mav.command_long_send(sysid, comp, mav2.MAV_CMD_SET_MESSAGE_INTERVAL, 0,
                                             STREAMS[name], int(1e6 / hz), 0, 0, 0, 0, 0)

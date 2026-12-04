@@ -15,6 +15,12 @@ the analysis), the analysis, and the flight log when the package has one:
   unusual    alert statuses and vehicles; nothing_unusual is true only when the flight had neither.
   together   per group and species, the most tracks seen in ONE frame: "at least N animals". A track is not an animal (one animal can get several ids), but tracks in the same frame
              are different animals, so this is an honest minimum.
+  animals    ("it shows 56 tracks but not the animals") an analysis made with the identity
+             rules lists ANIMALS: tracks of one animal joined, with their tracker ids and times ("segments").
+             The session's frames keep the tracker ids, so every box is mapped to its animal through those segments
+             (join). Then a group counts animals, not tracker ids, and animals_joined is true. An analysis without
+             segments (made by an older version) maps every tracker id to itself, as before. join=False keeps the older
+             detail exactly (the archive recomputes old packages that way).
   route      the drone's path from the frames: its usual height, the farthest point from the launch point (distance,
              direction, minute) and how far from the launch point the session ended.
 The numbers keep their unit in the key (_m, _s, _min, _mps), so the report's fixed gate can check a number against
@@ -45,8 +51,30 @@ def direction(x: float, y: float) -> str:
     return COMPASS[int((b + 22.5) // 45) % 8]
 
 
-def track_places(doc: dict[str, Any]) -> dict[int, tuple[float, float]]:
-    """track id -> mean ground point (x east, y north, metres) of all its boxes. {} without camera parameters."""
+class AnimalOf:
+    """tracker id at time t -> the analysis' animal id, through each animal's segments. Without segments, or
+    with join off, a tracker id is its own animal."""
+
+    def __init__(self, analysis: dict[str, Any] | None, join: bool = True):
+        self.segs: dict[int, list[tuple[float, float, int]]] = {}
+        for a in (analysis or {}).get("animals", []) if join else []:
+            for sg in a.get("segments") or []:
+                self.segs.setdefault(int(sg["tracker_id"]), []).append((sg["start_s"], sg["end_s"], a["track_id"]))
+        self.joined = bool(self.segs)
+
+    def __call__(self, raw: int, t: float) -> int:
+        segs = self.segs.get(raw)
+        if not segs:
+            return raw
+        for a, b, aid in segs:
+            if a - 0.06 <= t <= b + 0.06:                 # times are rounded to 0.1 s in the analysis
+                return aid
+        return min(segs, key=lambda s: min(abs(t - s[0]), abs(t - s[1])))[2]
+
+
+def track_places(doc: dict[str, Any], animal_of: AnimalOf | None = None) -> dict[int, tuple[float, float]]:
+    """animal (track) id -> mean ground point (x east, y north, metres) of all its boxes. {} without camera
+    parameters."""
     meta = doc["meta"]
     if not meta["camera"]["params_known"]:
         return {}
@@ -60,7 +88,8 @@ def track_places(doc: dict[str, Any]) -> dict[int, tuple[float, float]]:
         for det in f["detections"]:
             x, y, w, h = det["bbox_xywh_px"]
             g = pixel_to_ground(x + w / 2, y + h / 2, cam, pose)
-            a = acc.setdefault(det["track_id"], [0.0, 0.0, 0])
+            tid = det["track_id"] if animal_of is None else animal_of(det["track_id"], f["t"])
+            a = acc.setdefault(tid, [0.0, 0.0, 0])
             a[0] += g.x_m
             a[1] += g.y_m
             a[2] += 1
@@ -118,13 +147,14 @@ def _vehicles(doc: dict[str, Any], flight_log: dict[str, Any], groups: list[dict
     return out
 
 
-def _together(doc: dict[str, Any], animals: dict[int, dict[str, Any]], group_of: dict[int, str]) -> dict[str, dict]:
-    """group -> species -> the most of its tracks seen in one frame."""
+def _together(doc: dict[str, Any], animals: dict[int, dict[str, Any]], group_of: dict[int, str],
+              animal_of: AnimalOf) -> dict[str, dict]:
+    """group -> species -> the most of its animals (tracks) seen in one frame."""
     out: dict[str, dict[str, int]] = {}
     for f in doc["frames"]:
         n: dict[tuple[str, str], set[int]] = {}
         for det in f["detections"]:
-            tid = det["track_id"]
+            tid = animal_of(det["track_id"], f["t"])
             if tid in group_of:
                 n.setdefault((group_of[tid], animals[tid]["species"]), set()).add(tid)
         for (g, sp), ids in n.items():
@@ -148,20 +178,22 @@ def _route(doc: dict[str, Any]) -> dict[str, Any] | None:
             "end_from_launch_m": int(round(math.hypot(end["x_m"], end["y_m"])))}
 
 
-def _causes(flight_log: dict[str, Any] | None) -> dict[int, str]:
+def _causes(flight_log: dict[str, Any] | None, animal_of: AnimalOf) -> dict[int, str]:
     out: dict[int, str] = {}
     for al in (flight_log or {}).get("alerts") or []:
         if "track_id" in al and al.get("cause"):
-            out[int(al["track_id"])] = str(al["cause"]).lower()
+            out[animal_of(int(al["track_id"]), float(al.get("t") or 0.0))] = str(al["cause"]).lower()
     return out
 
 
 def detail(doc: dict[str, Any], analysis: dict[str, Any], flight_log: dict[str, Any] | None,
-           link_m: float, near_m: float | None = None, close_m: float | None = None) -> dict[str, Any]:
+           link_m: float, near_m: float | None = None, close_m: float | None = None,
+           join: bool = True) -> dict[str, Any]:
     """The "detail" part of the report summary (see the module text). near_m / close_m: [behaviour]
     vehicle_near_herd_m / vehicle_close_m, kept here so the narrative (report_story) follows from the summary alone."""
     animals = {a["track_id"]: a for a in analysis["animals"]}
-    places = {t: p for t, p in track_places(doc).items() if t in animals}
+    animal_of = AnimalOf(analysis, join)
+    places = {t: p for t, p in track_places(doc, animal_of).items() if t in animals}
     groups: list[dict[str, Any]] = []
     centres: dict[str, tuple[float, float]] = {}
     group_of: dict[int, str] = {}
@@ -184,11 +216,11 @@ def detail(doc: dict[str, Any], analysis: dict[str, Any], flight_log: dict[str, 
                        "direction_from_launch": direction(cx, cy),
                        "first_seen_min": _r1(min(animals[i]["first_seen_s"] for i in ids) / 60),
                        "last_seen_min": _r1(max(animals[i]["last_seen_s"] for i in ids) / 60)})
-    together = _together(doc, animals, group_of)
+    together = _together(doc, animals, group_of, animal_of)
     for g in groups:
         g["seen_together"] = dict(sorted(together.get(g["group"], {}).items()))
     vehicles = None if flight_log is None else _vehicles(doc, flight_log, groups, centres)
-    causes = _causes(flight_log)
+    causes = _causes(flight_log, animal_of)
     alert = {}
     for tid, a in animals.items():
         if a["status"] not in PRIORITY:
@@ -204,7 +236,7 @@ def detail(doc: dict[str, Any], analysis: dict[str, Any], flight_log: dict[str, 
     drone = analysis.get("drone") or {}
     n_alert = sum(a["status"] in PRIORITY for a in animals.values())
     n_veh = None if vehicles is None else len(vehicles)
-    return {"link_m": float(link_m),
+    out = {"link_m": float(link_m),
             "vehicle_near_herd_m": None if near_m is None else float(near_m),
             "vehicle_close_m": None if close_m is None else float(close_m),
             "route": _route(doc),
@@ -215,3 +247,6 @@ def detail(doc: dict[str, Any], analysis: dict[str, Any], flight_log: dict[str, 
             "vehicles_known": vehicles is not None, "vehicle_sightings": n_veh, "vehicles": vehicles,
             "alert_animals": alert,
             "nothing_unusual": n_alert == 0 and n_veh == 0}
+    if animal_of.joined:                               # Groups count animals (only then: old details stay)
+        out["animals_joined"] = True
+    return out

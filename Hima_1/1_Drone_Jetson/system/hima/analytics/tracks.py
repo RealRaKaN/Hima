@@ -10,7 +10,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any
 
-from hima.analytics.geometry import Camera, DronePose, gsd_m_per_px, pixel_to_ground
+from hima.analytics.geometry import Camera, DronePose, m_per_px_at, pixel_to_ground
 
 EDGE_PX = 2.0                  # a box this close to the image edge may be cut off: no body length from it
 
@@ -67,13 +67,14 @@ def build_tracks(frames: list[dict[str, Any]], dts: list[float], cam: Camera,
 
 
 def box_length_m(box: list[float], cam: Camera, pose: DronePose) -> float | None:
-    """Long side of the box in metres at the drone's altitude (flat ground, nadir). None when the box is within
+    """Long side of the box in metres at its distance from the camera (flat ground: a tilted camera sees the
+    far part of the image from further away, so the scale is taken at the box centre). None when the box is within
     EDGE_PX of the image edge: the animal may be partly outside the image, so the box is too short."""
     u, v, w, h = box
     if (u - w / 2 < EDGE_PX or v - h / 2 < EDGE_PX or u + w / 2 > cam.width_px - EDGE_PX
             or v + h / 2 > cam.height_px - EDGE_PX):
         return None
-    return max(w, h) * gsd_m_per_px(pose.agl_m, cam.hfov_deg, cam.width_px)
+    return max(w, h) * m_per_px_at(u, v, cam, pose)
 
 
 def ground_speeds(ts: list[float], xs: list[float], ys: list[float],

@@ -83,7 +83,7 @@ def check_package(pkg: str | Path) -> list[str]:
         try:
             dt = stored["detail"]
             want = mission_summary(session, session["analysis"], fl, dt.get("link_m"), dt.get("vehicle_near_herd_m"),
-                                   dt.get("vehicle_close_m"))
+                                   dt.get("vehicle_close_m"), join=bool(dt.get("animals_joined")))
         except Exception as e:                        # noqa: BLE001 - a broken summary is a finding, not a crash
             errs.append(f"{REPORT_FILE}: summary detail cannot be recomputed: {type(e).__name__}: {e}")
     else:
@@ -98,7 +98,8 @@ def index_entry(folder: str | Path, ingested_at: str) -> dict[str, Any]:
     folder = Path(folder)
     m = json.loads((folder / MANIFEST).read_text(encoding="utf-8"))
     rep = json.loads((folder / REPORT_FILE).read_text(encoding="utf-8"))
-    meta = json.loads((folder / SESSION_FILE).read_text(encoding="utf-8"))["meta"]
+    session = json.loads((folder / SESSION_FILE).read_text(encoding="utf-8"))
+    meta = session["meta"]
     sm = rep["summary"]
     events: Counter[str] = Counter()
     for a in sm["animals"]:
@@ -116,6 +117,7 @@ def index_entry(folder: str | Path, ingested_at: str) -> dict[str, Any]:
         "duration_s": sm["duration_s"],
         "metrics_known": sm["metrics_known"],
         "tracks_seen": sm["tracks_seen"],
+        "animals_joined": "identity" in (session.get("analysis") or {}),   # Tracks_seen counts animals
         "tracks_by_species": dict(sorted(sm["tracks_by_species"].items())),
         "statuses": dict(sorted(Counter(a["status"] for a in sm["animals"]).items())),
         "events": dict(sorted(events.items())),
@@ -163,6 +165,9 @@ def ingest(package_dir: str | Path, archive: str | Path, *, now: str | None = No
             if entry is None:                                  # folder there, index lost: re-index it
                 entry = index_entry(dest, now or _now())
                 _write_index(archive, index["missions"] + [entry])
+            elif "animals_joined" not in entry:                # a row written before refresh it
+                entry = index_entry(dest, entry["ingested_at"])
+                _write_index(archive, [e for e in index["missions"] if e["mission_id"] != mid] + [entry])
             return {"status": "already_ingested", "entry": entry}
         raise IngestRejected(pkg, [f"a different package of mission {mid!r} is already archived in {dest}; "
                                    "it is never overwritten"])

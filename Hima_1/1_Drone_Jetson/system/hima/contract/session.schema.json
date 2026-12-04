@@ -58,7 +58,8 @@
             "width_px": { "type": "integer", "minimum": 1 },
             "height_px": { "type": "integer", "minimum": 1 },
             "hfov_deg": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 180 },
-            "mount": { "const": "nadir" },
+            "mount": { "enum": ["nadir", "tilted"] },
+            "tilt_deg": { "type": "number", "minimum": 0, "maximum": 80, "description": "optional: optical axis from straight down, toward the image top; absent = 0" },
             "params_known": { "type": "boolean" }
           }
         },
@@ -75,13 +76,15 @@
             },
             "conf": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
             "tracker": { "type": "string", "minLength": 1 },
-            "imgsz": { "type": "integer", "minimum": 32, "description": "model input size actually used (long side, px)" }
+            "imgsz": { "type": "integer", "minimum": 32, "description": "model input size actually used (long side, px)" },
+            "imgsz_search": { "type": "integer", "minimum": 32, "description": "optional: input size when the drone is at or above search_above_m (the frame enlarged)" },
+            "search_above_m": { "type": "number", "minimum": 0, "description": "optional" }
           }
         },
         "geometry_assumptions": {
           "type": "array",
           "uniqueItems": true,
-          "items": { "enum": ["flat_ground", "nadir_camera"] }
+          "items": { "enum": ["flat_ground", "nadir_camera", "tilted_camera"] }
         },
         "home": {
           "description": "optional: HOME_POSITION of the autopilot, the origin of every x_m / y_m",

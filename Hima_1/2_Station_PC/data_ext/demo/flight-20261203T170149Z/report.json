@@ -1,0 +1,359 @@
+{
+  "schema_version": "hima.report/1",
+  "mission_id": "flight-20261203T170149Z",
+  "source": "template",
+  "model": null,
+  "judge_model": null,
+  "latency_s": null,
+  "writer_latency_s": null,
+  "judge_latency_s": null,
+  "prompt_tokens": null,
+  "gate": {
+    "accepted": false,
+    "reasons": [
+      "llm: not used (--no-llm)"
+    ],
+    "repaired": []
+  },
+  "llm_raw": null,
+  "judge": [],
+  "prompt_sha256": "b34f0b3065a2049d505a5f51268bf11526cc742f221caca49f0f91e273d68245",
+  "summary": {
+    "mission_id": "flight-20261203T170149Z",
+    "source": "real",
+    "duration_s": 1619.5,
+    "metrics_known": true,
+    "tracks_seen": 14,
+    "tracks_by_species": {
+      "arabian_oryx": 13,
+      "reem_gazelle": 1
+    },
+    "alert_track_ids": [
+      1166
+    ],
+    "tracks_needing_attention": 1,
+    "alerts_listed": 1,
+    "animals": [
+      {
+        "track_id": 1166,
+        "species": "arabian_oryx",
+        "status": "PROXIMITY_PACING_ALERTNESS",
+        "visible_s": 38.4,
+        "first_seen_s": 849.3,
+        "last_seen_s": 916.5,
+        "events": {
+          "proximity": 1
+        },
+        "min_distance_to_drone_m": 13.5
+      },
+      {
+        "track_id": 121,
+        "species": "arabian_oryx",
+        "status": "INTERMITTENT_OCCLUSION",
+        "visible_s": 30.0,
+        "first_seen_s": 262.8,
+        "last_seen_s": 328.0,
+        "events": {},
+        "min_distance_to_drone_m": 85.5
+      },
+      {
+        "track_id": 158,
+        "species": "arabian_oryx",
+        "status": "INTERMITTENT_OCCLUSION",
+        "visible_s": 26.9,
+        "first_seen_s": 267.8,
+        "last_seen_s": 308.5,
+        "events": {},
+        "min_distance_to_drone_m": 80.4
+      },
+      {
+        "track_id": 171,
+        "species": "arabian_oryx",
+        "status": "INTERMITTENT_OCCLUSION",
+        "visible_s": 13.8,
+        "first_seen_s": 268.2,
+        "last_seen_s": 332.3,
+        "events": {},
+        "min_distance_to_drone_m": 81.3
+      },
+      {
+        "track_id": 312,
+        "species": "arabian_oryx",
+        "status": "INTERMITTENT_OCCLUSION",
+        "visible_s": 24.7,
+        "first_seen_s": 280.4,
+        "last_seen_s": 334.3,
+        "events": {},
+        "min_distance_to_drone_m": 87.0
+      },
+      {
+        "track_id": 313,
+        "species": "arabian_oryx",
+        "status": "INTERMITTENT_OCCLUSION",
+        "visible_s": 4.6,
+        "first_seen_s": 280.4,
+        "last_seen_s": 304.7,
+        "events": {},
+        "min_distance_to_drone_m": 88.5
+      },
+      {
+        "track_id": 336,
+        "species": "arabian_oryx",
+        "status": "INTERMITTENT_OCCLUSION",
+        "visible_s": 14.6,
+        "first_seen_s": 282.0,
+        "last_seen_s": 332.0,
+        "events": {},
+        "min_distance_to_drone_m": 87.9
+      },
+      {
+        "track_id": 357,
+        "species": "arabian_oryx",
+        "status": "INTERMITTENT_OCCLUSION",
+        "visible_s": 5.4,
+        "first_seen_s": 283.4,
+        "last_seen_s": 330.5,
+        "events": {},
+        "min_distance_to_drone_m": 82.5
+      },
+      {
+        "track_id": 411,
+        "species": "arabian_oryx",
+        "status": "BASELINE",
+        "visible_s": 5.3,
+        "first_seen_s": 288.4,
+        "last_seen_s": 300.4,
+        "events": {},
+        "min_distance_to_drone_m": 76.8
+      },
+      {
+        "track_id": 575,
+        "species": "arabian_oryx",
+        "status": "INTERMITTENT_OCCLUSION",
+        "visible_s": 15.4,
+        "first_seen_s": 300.8,
+        "last_seen_s": 328.3,
+        "events": {},
+        "min_distance_to_drone_m": 79.9
+      },
+      {
+        "track_id": 971,
+        "species": "arabian_oryx",
+        "status": "BASELINE",
+        "visible_s": 12.1,
+        "first_seen_s": 461.0,
+        "last_seen_s": 474.2,
+        "events": {},
+        "min_distance_to_drone_m": 82.0
+      },
+      {
+        "track_id": 1073,
+        "species": "arabian_oryx",
+        "status": "BASELINE",
+        "visible_s": 3.0,
+        "first_seen_s": 616.2,
+        "last_seen_s": 619.9,
+        "events": {},
+        "min_distance_to_drone_m": 83.4
+      },
+      {
+        "track_id": 1327,
+        "species": "reem_gazelle",
+        "status": "INTERMITTENT_OCCLUSION",
+        "visible_s": 18.4,
+        "first_seen_s": 1149.5,
+        "last_seen_s": 1197.4,
+        "events": {},
+        "min_distance_to_drone_m": 84.7
+      },
+      {
+        "track_id": 1468,
+        "species": "arabian_oryx",
+        "status": "INTERMITTENT_OCCLUSION",
+        "visible_s": 6.2,
+        "first_seen_s": 1174.9,
+        "last_seen_s": 1197.4,
+        "events": {},
+        "min_distance_to_drone_m": 80.9
+      }
+    ],
+    "detail": {
+      "link_m": 100.0,
+      "vehicle_near_herd_m": 200.0,
+      "vehicle_close_m": 30.0,
+      "route": {
+        "altitude_m": 60,
+        "farthest_m": 9996,
+        "farthest_direction": "north-west",
+        "farthest_min": 20.7,
+        "end_from_launch_m": 1
+      },
+      "flight": {
+        "duration_min": 27.0,
+        "distance_flown_m": 31945
+      },
+      "groups_count": 4,
+      "groups": [
+        {
+          "group": "G1",
+          "tracks": 9,
+          "by_species": {
+            "arabian_oryx": 9
+          },
+          "statuses": {
+            "BASELINE": 1,
+            "INTERMITTENT_OCCLUSION": 8
+          },
+          "track_ids": [
+            121,
+            158,
+            171,
+            312,
+            313,
+            336,
+            357,
+            411,
+            575
+          ],
+          "distance_from_launch_m": 3205,
+          "direction_from_launch": "north-west",
+          "first_seen_min": 4.4,
+          "last_seen_min": 5.6,
+          "seen_together": {
+            "arabian_oryx": 5
+          }
+        },
+        {
+          "group": "G2",
+          "tracks": 2,
+          "by_species": {
+            "arabian_oryx": 2
+          },
+          "statuses": {
+            "BASELINE": 1,
+            "PROXIMITY_PACING_ALERTNESS": 1
+          },
+          "track_ids": [
+            971,
+            1166
+          ],
+          "distance_from_launch_m": 5286,
+          "direction_from_launch": "north-west",
+          "first_seen_min": 7.7,
+          "last_seen_min": 15.3,
+          "seen_together": {
+            "arabian_oryx": 1
+          }
+        },
+        {
+          "group": "G3",
+          "tracks": 1,
+          "by_species": {
+            "arabian_oryx": 1
+          },
+          "statuses": {
+            "BASELINE": 1
+          },
+          "track_ids": [
+            1073
+          ],
+          "distance_from_launch_m": 7650,
+          "direction_from_launch": "north-west",
+          "first_seen_min": 10.3,
+          "last_seen_min": 10.3,
+          "seen_together": {
+            "arabian_oryx": 1
+          }
+        },
+        {
+          "group": "G4",
+          "tracks": 2,
+          "by_species": {
+            "arabian_oryx": 1,
+            "reem_gazelle": 1
+          },
+          "statuses": {
+            "INTERMITTENT_OCCLUSION": 2
+          },
+          "track_ids": [
+            1327,
+            1468
+          ],
+          "distance_from_launch_m": 9544,
+          "direction_from_launch": "north-west",
+          "first_seen_min": 19.2,
+          "last_seen_min": 20.0,
+          "seen_together": {
+            "arabian_oryx": 1,
+            "reem_gazelle": 1
+          }
+        }
+      ],
+      "vehicles_known": true,
+      "vehicle_sightings": 1,
+      "vehicles": [
+        {
+          "vehicle": "V1",
+          "kind": "car",
+          "count": 1,
+          "seen_min": 4.5,
+          "nearest_group": "G1",
+          "distance_to_group_m": 18,
+          "group_by_species": {
+            "arabian_oryx": 9
+          },
+          "distance_from_launch_m": 3220,
+          "direction_from_launch": "north-west"
+        }
+      ],
+      "alert_animals": {
+        "1166": {
+          "group": "G2",
+          "cause": null,
+          "behaviour_s": {
+            "resting": 21.6,
+            "walking": 16.8
+          },
+          "distance_travelled_m": 44.6,
+          "max_speed_mps": 2.3
+        }
+      },
+      "nothing_unusual": false,
+      "animals_joined": true
+    }
+  },
+  "report": {
+    "headline": "A 27-minute flight at about 60 m, out to about 10.0 km north-west of take-off. The drone found 14 animals: 13 Arabian oryx in 4 places (the largest herd of 9) and 1 reem gazelle in 1 place. 2 incidents need attention: car in an oryx herd at minute 4; oryx alert with the drone close at minute 8.",
+    "flight": [
+      {
+        "stage": "S1",
+        "text": "After take-off the drone flew north-west; at about 3.2 km north-west of take-off it found a herd of 9 Arabian oryx. Animals went in and out of cover (under trees) at times. See the incident below: car in an oryx herd."
+      },
+      {
+        "stage": "S2",
+        "text": "Further on, at about 5.3 km north-west of take-off it found a herd of 2 Arabian oryx. See the incident below: oryx alert with the drone close."
+      },
+      {
+        "stage": "S3",
+        "text": "Further on, at about 7.6 km north-west of take-off it found a single Arabian oryx. It was calm."
+      },
+      {
+        "stage": "S4",
+        "text": "Further on, at about 9.5 km north-west of take-off it found a mixed herd of 1 Arabian oryx and 1 reem gazelle. Animals went in and out of cover (under trees) at times."
+      }
+    ],
+    "incidents": [
+      {
+        "incident": "I1",
+        "text": "At minute 4 a car was seen inside a herd of 9 Arabian oryx, about 3.2 km north-west of take-off. No animal in the herd showed an alert status.",
+        "follow_up": "Check whether the car was allowed in the reserve at that place and time."
+      },
+      {
+        "incident": "I2",
+        "text": "Between minute 8 and minute 15 the drone watched a herd of 2 Arabian oryx, about 5.3 km north-west of take-off. An animal stayed alert with the drone close for much of the time.",
+        "follow_up": "Fly the drone farther from this herd on the next flight."
+      }
+    ],
+    "closing": "Apart from the incidents above, the flight was calm. Counts are estimates: an animal lost from view and found again far away may be counted twice. Animals under trees may have been missed."
+  }
+}

@@ -43,6 +43,16 @@ WINDOW_STATUSES = {"SEVERE_DRONE_DISTURBANCE": "SEVERE", "SUSPECTED_INJURY_OR_IL
                    "POSSIBLE_HIDDEN_YOUNG": "YOUNG"}          # Young, or an adult lying down?
 
 
+def frame_animals(frame: dict[str, Any], registered: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Every animal box of our model in this frame: the registered animals (track_id = the animal id) and the
+    boxes not registered yet (track_id None). The foreign-object rules and the drawn image use all of them: in a
+    simulated flight the tracker kept changing ids, no animal was registered yet in the car alert's frame, and
+    the general model's "dog" boxes on the oryx were neither dropped nor shown next to our boxes."""
+    taken = {tuple(d["bbox_xywh_px"]) for d in registered}
+    return registered + [{**d, "track_id": None} for d in frame.get("detections") or []
+                         if tuple(d["bbox_xywh_px"]) not in taken]
+
+
 @dataclass
 class FlightResult:
     replay: ReplayResult
@@ -167,7 +177,7 @@ class OnboardFlight:
         for a in new_dwell:
             self.link.send(a, t)
         if image is not None and self.objects is not None:
-            new_objects = self.objects.on_frame(t, image, animals)
+            new_objects = self.objects.on_frame(t, image, frame_animals(frame, animals))
             for a in new_objects:
                 self.link.send(a, t)
         if self.periodic is not None:
