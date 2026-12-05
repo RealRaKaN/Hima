@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
-import { Images, ArrowRight } from 'lucide-react';
+import { Images, ArrowRight, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useLang } from '../context/LangContext';
 import { randomPhotos } from '../data/gallery';
 
@@ -66,10 +66,10 @@ export default function GalleryStrip({ onNavigateGallery }: GalleryStripProps) {
             }}
           >
             <button className="lightbox-btn lightbox-close" type="button" aria-label="Close" onClick={close}>
-              ✕
+              <X size={20} />
             </button>
             <button className="lightbox-btn lightbox-prev" type="button" aria-label="Previous" onClick={() => step(-1)}>
-              ‹
+              <ChevronLeft size={22} />
             </button>
             <figure className="lightbox-figure">
               <img src={photos[open].src} alt={`${t.nav_gallery} ${open + 1}`} />
@@ -92,7 +92,7 @@ export default function GalleryStrip({ onNavigateGallery }: GalleryStripProps) {
               </div>
             </figure>
             <button className="lightbox-btn lightbox-next" type="button" aria-label="Next" onClick={() => step(1)}>
-              ›
+              <ChevronRight size={22} />
             </button>
           </div>,
           document.body,

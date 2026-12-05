@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useLang } from '../context/LangContext';
 import { galleryPhotos, LICENSE_URL } from '../data/gallery';
 
@@ -112,7 +112,7 @@ export default function GalleryPage({ onNavigateHome }: GalleryPageProps) {
             aria-label="Close"
             onClick={closeLightbox}
           >
-            ✕
+            <X size={20} />
           </button>
           <button
             className="lightbox-btn lightbox-prev"
@@ -120,7 +120,7 @@ export default function GalleryPage({ onNavigateHome }: GalleryPageProps) {
             aria-label="Previous"
             onClick={prev}
           >
-            ‹
+            <ChevronLeft size={22} />
           </button>
           <figure className="lightbox-figure">
             <img
@@ -134,7 +134,7 @@ export default function GalleryPage({ onNavigateHome }: GalleryPageProps) {
             aria-label="Next"
             onClick={next}
           >
-            ›
+            <ChevronRight size={22} />
           </button>
         </div>
       )}
