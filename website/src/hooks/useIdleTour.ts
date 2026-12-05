@@ -6,6 +6,15 @@ interface IdleTourOptions {
   sectionPauseMs?: number;
 }
 
+// One frame of the tour. 'instant' beats the page's scroll-behavior: smooth; older Safari rejects it.
+function jumpTo(top: number) {
+  try {
+    window.scrollTo({ top, behavior: 'instant' as ScrollBehavior });
+  } catch {
+    window.scrollTo(0, top);
+  }
+}
+
 function easeInOutCubic(t: number): number {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
@@ -72,12 +81,12 @@ export function useIdleTour({
         const progress = Math.min(elapsed / durationMs, 1);
         const ease = easeInOutCubic(progress);
 
-        window.scrollTo({ top: startY + distance * ease, behavior: 'instant' as ScrollBehavior });
+        jumpTo(startY + distance * ease);
 
         if (progress < 1) {
           animFrameIdRef.current = requestAnimationFrame(step);
         } else {
-          window.scrollTo({ top: targetY, behavior: 'instant' as ScrollBehavior });
+          jumpTo(targetY);
           onComplete();
         }
       };

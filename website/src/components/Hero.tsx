@@ -50,10 +50,6 @@ export default function Hero({ onNavigateGallery }: HeroProps) {
 
     if (!videoBox || !heroText || !heroOverlay || !hero || !video) return;
 
-    const isIOS =
-      /iP(hone|od|ad)/.test(navigator.userAgent) ||
-      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-
     const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
     const ease = (t: number) => t * t * (3 - 2 * t);
     let fakeFullscreen = false;
@@ -73,6 +69,7 @@ export default function Hero({ onNavigateGallery }: HeroProps) {
       const isMobile = window.matchMedia('(max-width: 768px)').matches;
       const p = ease(rawP);
       const navH = navbar ? navbar.offsetHeight : 0;
+      const short = vh < 520;
       const textH = heroText.offsetHeight;
       const baseScale = isMobile ? 0.84 : 0.75;
       const endScale = Math.min(baseScale, (vh * 0.4) / textH);
@@ -80,11 +77,11 @@ export default function Hero({ onNavigateGallery }: HeroProps) {
       const textTopStart = (vh - textH) / 2;
       const textTopEnd = navH + 8;
       const textTop = lerp(textTopStart, textTopEnd, p);
-      const textBottomEnd = textTopEnd + textH * endScale;
+      const textBottomEnd = short ? 0 : textTopEnd + textH * endScale;
       const gap = 16;
       const bottomPad = 24;
       // Under the video: 12 px, the photo cards (one row, 4:3), 12 px, the buttons (~40 px).
-      const cardsPerW = isMobile ? 0.25 - 0.02 : (0.75 - 0.06) / 6;
+      const cardsPerW = short ? 0 : isMobile ? 0.25 - 0.02 : (0.75 - 0.06) / 6;
       const belowFixed = 12 + 12 + 40;
       const availH = Math.max(vh - textBottomEnd - gap - bottomPad - belowFixed, 160);
       const maxW = vw * (isMobile ? 0.95 : 0.6);
@@ -107,7 +104,8 @@ export default function Hero({ onNavigateGallery }: HeroProps) {
       heroText.style.top = `${textTop}px`;
       heroText.style.transformOrigin = 'top center';
       heroText.style.transform = `scale(${scale})`;
-      heroText.style.opacity = '1';
+      heroText.style.opacity = short ? String(Math.max(1 - p * 1.6, 0)) : '1';
+      heroText.style.pointerEvents = short && p > 0.5 ? 'none' : '';
       heroOverlay.style.opacity = String(Math.max(1 - p * 1.3, 0));
 
       videoBox.style.left = '50%';
@@ -184,14 +182,36 @@ export default function Hero({ onNavigateGallery }: HeroProps) {
     const nativeExit = () => (document.exitFullscreen || (document as any).webkitExitFullscreen);
     const nativeRequest = () => (video.requestFullscreen || (video as any).webkitRequestFullscreen);
 
+    // Full screen opens the device's own player: the browser's full screen on PC, Android and iPad;
+    // the iOS video player on iPhone (no element full screen there). The page fallback is last.
+    const iosPlayer = () => {
+      const enter = (video as any).webkitEnterFullscreen;
+      if (typeof enter !== 'function') return false;
+      try { enter.call(video); return true; } catch { return false; }
+    };
     fullscreenButton?.addEventListener('click', async () => {
       try {
         if (nativeEl()) { const exit = nativeExit(); if (exit) await exit.call(document); return; }
         const req = nativeRequest();
-        if (isIOS || !req) setFakeFullscreen(true);
-        else await req.call(video);
-      } catch { setFakeFullscreen(true); }
+        if (req) {
+          await req.call(video);
+          try { await (screen.orientation as any)?.lock?.('landscape'); } catch { /* not allowed here */ }
+          return;
+        }
+        if (!iosPlayer()) setFakeFullscreen(true);
+      } catch {
+        if (!iosPlayer()) setFakeFullscreen(true);
+      }
     });
+    // Back from full screen: keep playing and lay the hero out again.
+    const afterFullscreen = () => {
+      if (!nativeEl()) {
+        try { (screen.orientation as any)?.unlock?.(); } catch { /* ignore */ }
+      }
+      setTimeout(() => { keepVideoPlaying(); requestUpdate(); }, 150);
+    };
+    ['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, afterFullscreen));
+    video.addEventListener('webkitendfullscreen', afterFullscreen);
     closeButton?.addEventListener('click', () => setFakeFullscreen(false));
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setFakeFullscreen(false); });
 

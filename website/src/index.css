@@ -253,6 +253,7 @@
   }
 
   .video-actions__buttons { display: flex; gap: .75rem; justify-content: center; }
+  @media (max-height: 519px) { .video-actions .gallery-strip__cards { display: none; } }
 
   .video-fullscreen-btn,
   .video-gallery-btn {
