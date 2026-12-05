@@ -542,8 +542,7 @@ Qassim University, Computer Science Department. Graduation Project.
 | المسار | ما فيه |
 |---|---|
 | `Hima_1/` | نظام حِمَى كاملًا، جاهز للنسخ على USB: مجلد للدرون (Jetson Orin) ومجلد لحاسوب المحطة (Windows)، فيهما الكود والإعدادات والنماذج ومفتاح التوصيل والبيانات. ابدأ من `Hima_1/README.md` |
-| `src/` و`public/` و`index.html` | موقع المشروع (React وTypeScript وVite وTailwind CSS وThree.js) |
-| `tools/drone_model/` | السكربت الذي يبني مجسّم الدرون ثلاثي الأبعاد للموقع |
+| `website/` | موقع المشروع (React وTypeScript وVite وTailwind CSS وThree.js)، ومعه `tools/drone_model/` الذي يبني مجسّم الدرون ثلاثي الأبعاد |
 | `.github/workflows/deploy.yml` | نشر الموقع على GitHub Pages مع كل دفع إلى `main` |
 
 ## تثبيت النظام
@@ -1096,8 +1095,7 @@ Time from take-off (minutes:seconds).
 | Path | What it holds |
 |---|---|
 | `Hima_1/` | The complete Hima system, ready to copy to a USB drive: one folder for the drone (Jetson Orin) and one for the station PC (Windows), with the code, settings, models, link key and data. Start from `Hima_1/README.md` |
-| `src/`, `public/`, `index.html` | The project website (React, TypeScript, Vite, Tailwind CSS, Three.js) |
-| `tools/drone_model/` | The script that builds the website's 3D drone model |
+| `website/` | The project website (React, TypeScript, Vite, Tailwind CSS, Three.js), with `tools/drone_model/`, the script that builds its 3D drone model |
 | `.github/workflows/deploy.yml` | Publishes the website to GitHub Pages on every push to `main` |
 
 ## Installing the system
