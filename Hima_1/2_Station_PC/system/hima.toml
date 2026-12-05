@@ -314,7 +314,7 @@ herd_min_animals = 2             # a herd to follow: at least 2 animals
 herd_link_m = 100.0              # animals this close (at their last place) are one herd
 herd_memory_s = 120.0            # an animal counts at its last place for this long
 herd_lost_s = 60.0               # a followed herd not seen this long: back to the route
-follow_herd_max_s = 60.0         # (was 300): one herd 1 min by default (hover costs 4x); vehicles
+follow_herd_max_s = 300.0        # user: watch one herd at least 5 min (was 60); vehicles
                                  # have no limit (follow_vehicle)
 herd_revisit_s = 1800.0          # a herd already followed is not followed again within 30 min ...
 herd_revisit_m = 1000.0          # ... and 1 km
@@ -397,7 +397,7 @@ wind_side_deg = 45.0             # side, nose into the wind +- this (tail into 4
 wind_strong_mps = 8.0            # stronger wind: no arc, no survey, no spin (only the plain hover)
 big_herd_m = 40.0                # animals further than this from the centre: a big herd, survey lines first
 survey_spacing_m = 30.0          # survey lines this far apart, flown in skip order (0, 2, 4, 1, 3)
-follow_herd_important_s = 120.0  # hover longer at an important herd (near a past poaching or vehicle incident)
+follow_herd_important_s = 300.0  # an important herd (near a past poaching or vehicle incident): also at least 5 min
 important_m = 300.0              # within this of a history incident = important
 spin_alt_m = 80.0                # vehicle: after each herd (at the stand-off point, not over
 spin_alt_important_m = 120.0     # the herd) climb to 80 m and turn 360 deg (ring 63-102 m, x2 frame); 120 m (94-153 m) for
