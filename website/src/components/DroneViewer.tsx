@@ -1,4 +1,14 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
+
+// model-viewer (~250 KB) and the drone model (~1.1 MB) load only when the section comes near.
+const MODEL_VIEWER = 'https://ajax.googleapis.com/ajax/libs/model-viewer/3.4.0/model-viewer.min.js';
+function loadModelViewer() {
+  if (customElements.get('model-viewer') || document.querySelector(`script[src="${MODEL_VIEWER}"]`)) return;
+  const s = document.createElement('script');
+  s.type = 'module';
+  s.src = MODEL_VIEWER;
+  document.head.appendChild(s);
+}
 import { motion, useInView } from 'framer-motion';
 import { useLang } from '../context/LangContext';
 
@@ -6,6 +16,10 @@ export default function DroneViewer() {
   const { t } = useLang();
   const ref = useRef(null);
   const inView = useInView(ref, { once: true, margin: '-100px' });
+  const near = useInView(ref, { once: true, margin: '800px' });
+  useEffect(() => {
+    if (near) loadModelViewer();
+  }, [near]);
 
   return (
     <section id="hardware" className="container fade-in py-16" ref={ref}>

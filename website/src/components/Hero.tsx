@@ -1,7 +1,22 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Maximize, Images, GraduationCap } from 'lucide-react';
 import { useLang } from '../context/LangContext';
 import GalleryStrip from './GalleryStrip';
+
+// The hero video: 720p (~0.56 Mbps, 3.2 MB) on phones, slow links and data saver; 1080p
+// (~1.2 Mbps, 6.5 MB) otherwise. The poster shows at once while the video starts.
+function heroVideoSrc(): string {
+  const base = import.meta.env.BASE_URL;
+  const c = (navigator as Navigator & {
+    connection?: { saveData?: boolean; effectiveType?: string; downlink?: number };
+  }).connection;
+  const slow =
+    !!c?.saveData ||
+    ['slow-2g', '2g', '3g'].includes(c?.effectiveType ?? '') ||
+    (typeof c?.downlink === 'number' && c.downlink > 0 && c.downlink < 4);
+  const phone = window.matchMedia('(max-width: 768px)').matches;
+  return `${base}${slow || phone ? 'hero-720.mp4' : 'all-small.mp4'}`;
+}
 
 interface HeroProps {
   onNavigateGallery: () => void;
@@ -9,6 +24,7 @@ interface HeroProps {
 
 export default function Hero({ onNavigateGallery }: HeroProps) {
   const { t } = useLang();
+  const [videoSrc] = useState(heroVideoSrc);
 
   const videoBoxRef = useRef<HTMLDivElement>(null);
   const heroTextRef = useRef<HTMLDivElement>(null);
@@ -193,11 +209,11 @@ export default function Hero({ onNavigateGallery }: HeroProps) {
             loop
             muted
             playsInline
-            preload="auto"
+            preload="metadata"
+            poster={`${import.meta.env.BASE_URL}hero-poster.webp`}
             aria-label="Hima wildlife monitoring demonstration"
           >
-            <source src={`${import.meta.env.BASE_URL}all-small.mp4`} type="video/mp4" />
-            <source src={`${import.meta.env.BASE_URL}all.mp4`} type="video/mp4" />
+            <source src={videoSrc} type="video/mp4" />
           </video>
           <div className="hero-overlay" id="hero-overlay" ref={heroOverlayRef} />
           <button
