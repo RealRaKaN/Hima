@@ -41,7 +41,7 @@ export default function DroneViewer() {
       >
         <div className="glass hardware-card p-8">
           <div
-            style={{ width: '100%', height: '480px', position: 'relative' }}
+            className="drone-stage"
             dangerouslySetInnerHTML={{
               __html: `
                 <model-viewer
@@ -49,6 +49,7 @@ export default function DroneViewer() {
                   alt="A 3D model of the Hima drone"
                   auto-rotate
                   camera-controls
+                  touch-action="none"
                   class="drone-model"
                   style="width: 100%; height: 480px; display: block; margin: 0 auto; background-color: rgba(0, 0, 0, 0.2); border-radius: 8px; outline: none;"
                   ar

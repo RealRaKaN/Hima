@@ -297,9 +297,21 @@
     position: fixed !important;
     inset: 0 !important;
     width: 100% !important;
+    /* The scroll animation leaves translateX(-50%) inline: without this the box sits half off-screen. */
+    transform: none !important;
     border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #000;
     z-index: 9999;
   }
+  /* Full screen shows the whole frame (no cropping on a portrait phone). */
+  .video-transform-box.is-fake-fullscreen .hero-video,
+  .hero-video:fullscreen,
+  .hero-video:-webkit-full-screen {
+    object-fit: contain !important;
+    background: #000;
+  }
+  .video-transform-box.is-fake-fullscreen .hero-overlay { display: none; }
 
   .video-transform-box.is-fake-fullscreen .video-close-btn {
     display: flex;
@@ -556,6 +568,14 @@
     outline: none;
   }
   .hardware-description { margin-top: 1rem; color: var(--text-muted); }
+  /* Touch: every drag on the model turns the drone (touch-action="none"); on phones the model
+     is shorter so the page can still be scrolled by dragging around it. */
+  .drone-stage { width: 100%; height: 480px; position: relative; }
+  @media (max-width: 768px) {
+    .hardware-card { padding: 1rem; }
+    .drone-stage,
+    .drone-stage model-viewer { height: 340px !important; }
+  }
 
   .species-photo {
     display: block;
