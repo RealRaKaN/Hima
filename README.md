@@ -472,7 +472,7 @@ Qassim University, Computer Science Department. Graduation Project.
 
 > **رحلات افتراضية حتى لا تفتح فارغة**
 >
-> في الأرشيف دائمًا رحلة محاكاة (**27 دقيقة**، وهي رحلة الكاميرا المائلة في المرحلة 5، وتقريرها من القالب لأن نموذج اللغة كان مطفأ فيها) و**8** رحلات اصطناعية للمقارنة. كلها معلّمة «Virtual»، وتخرج من المجاميع أول ما تصل رحلة حقيقية. واللوحة تفتح على أحدث رحلة، أو على Route إذا كان طريق ينتظر.
+> في الأرشيف دائمًا رحلة محاكاة (**27 دقيقة**، وهي رحلة الكاميرا المائلة في المرحلة 5، وتقريرها كتبه نموذج اللغة llama3.1:8b بعد الرحلة، وجملتان منه استُبدلتا بجمل القالب لأن الفحص رفضهما) و**8** رحلات اصطناعية للمقارنة. كلها معلّمة «Virtual»، وتخرج من المجاميع أول ما تصل رحلة حقيقية. واللوحة تفتح على أحدث رحلة، أو على Route إذا كان طريق ينتظر.
 
 > أول فتح بعد تشغيل المحطة يأخذ نحو **7 ثوانٍ** لأنها تفحص بصمة كل ملف في الأرشيف، ثم يصير فوريًا.
 
@@ -1025,7 +1025,7 @@ It runs on the same PC only, and opens only files inside the mission folder. It 
 
 > **Virtual flights so it never opens empty**
 >
-> The archive always has one simulated flight (**27 minutes**, the tilted-camera flight from stage 5, with its report from the template because the language model was off in it) and **8** synthetic flights for comparison. All are marked "Virtual", and they leave the totals as soon as a real flight arrives. The dashboard opens on the newest flight, or on Route when a route is waiting.
+> The archive always has one simulated flight (**27 minutes**, the tilted-camera flight from stage 5, with its report written by the language model llama3.1:8b after the flight; the checks rejected two of its sentences, which were replaced by template sentences) and **8** synthetic flights for comparison. All are marked "Virtual", and they leave the totals as soon as a real flight arrives. The dashboard opens on the newest flight, or on Route when a route is waiting.
 
 > The first opening after the station starts takes about **7 seconds**, because it checks the fingerprint of every file in the archive; after that it is instant.
 

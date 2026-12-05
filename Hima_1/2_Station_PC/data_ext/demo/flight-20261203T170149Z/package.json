@@ -431,7 +431,7 @@
   },
   "budget": {
     "limit_bytes": 2000000000,
-    "used_bytes": 34516319,
+    "used_bytes": 34522335,
     "dropped_count": 0,
     "over_budget": false
   },
@@ -636,8 +636,8 @@
       "id": "report",
       "kind": "report",
       "priority": 0,
-      "source": "template",
-      "reason": "landing report (fixed template: llm: not used (--no-llm))",
+      "source": "llm_repaired",
+      "reason": "landing report (template sentences for: stage S1, headline)",
       "state": "stored",
       "t_start": 3.223,
       "t_end": 1622.763,
@@ -646,8 +646,8 @@
       ],
       "file": {
         "path": "report.json",
-        "bytes": 10209,
-        "sha256": "879e362a03447afeb68bcabe6490a1cdbe6ccd1e7b1432fd6c8e90555dc3f18b"
+        "bytes": 16225,
+        "sha256": "0431bed7d27cd718d0c7ec456cceabd0c78d531e5f712bc956cbd69d4c71d5b3"
       }
     },
     {

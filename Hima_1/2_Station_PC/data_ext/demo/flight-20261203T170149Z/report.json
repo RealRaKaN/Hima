@@ -1,22 +1,79 @@
 {
   "schema_version": "hima.report/1",
   "mission_id": "flight-20261203T170149Z",
-  "source": "template",
-  "model": null,
-  "judge_model": null,
-  "latency_s": null,
-  "writer_latency_s": null,
-  "judge_latency_s": null,
-  "prompt_tokens": null,
+  "source": "llm_repaired",
+  "model": "llama3.1:8b",
+  "judge_model": "llama3.1:8b",
+  "latency_s": 86.628,
+  "writer_latency_s": 40.689,
+  "judge_latency_s": 45.939,
+  "prompt_tokens": 2487,
   "gate": {
-    "accepted": false,
+    "accepted": true,
     "reasons": [
-      "llm: not used (--no-llm)"
+      "judge: stage S1: The sentence states that an animal in the herd showed an alert status, but the facts only mention that the animals went in and out of cover (under trees) at times, without mentioning any alert status.",
+      "place: headline puts something 31.9 km north-west, which is not a distance from take-off of its facts"
     ],
-    "repaired": []
+    "repaired": [
+      "stage S1",
+      "headline"
+    ]
   },
-  "llm_raw": null,
-  "judge": [],
+  "llm_raw": "{\n  \"headline\": \"A 27-minute flight at about 60 m that went 31.9 km north-west of take-off. The drone found Arabian oryx in 4 places and reem gazelle in 1; two incidents need attention: a car in an oryx herd at minute 4 and an oryx alert with the drone close at minute 8.\",\n  \"flight\": [\n    {\n      \"stage\": \"S1\",\n      \"text\": \"After take-off the drone flew north-west and passed a herd of 9 Arabian oryx about 3.2 km north-west of take-off, the largest herd. An animal in the herd showed an alert status.\"\n    },\n    {\n      \"stage\": \"S2\",\n      \"text\": \"At about 5.3 km north-west of take-off it found a herd of 2 Arabian oryx; an animal stayed alert with the drone close for much of the time.\"\n    },\n    {\n      \"stage\": \"S3\",\n      \"text\": \"The drone flew farther north-west and found a single Arabian oryx about 7.6 km north-west of take-off; all calm: no animal showed an unusual status.\"\n    },\n    {\n      \"stage\": \"S4\",\n      \"text\": \"About 9.5 km north-west of take-off it found a mixed herd of 1 Arabian oryx and 1 reem gazelle; animals went in and out of cover (under trees) at times.\"\n    }\n  ],\n  \"incidents\": [\n    {\n      \"incident\": \"I1\",\n      \"text\": \"At minute 4 a car was seen inside a herd of 9 Arabian oryx about 3.2 km north-west of take-off. No animal in the herd showed an alert status. The car was inside the herd.\",\n      \"follow_up\": \"Rangers should check whether the car was allowed in the reserve at that place and time.\"\n    },\n    {\n      \"incident\": \"I2\",\n      \"text\": \"At minute 8 an animal stayed alert with the drone close for much of the time in a herd of 2 Arabian oryx about 5.3 km north-west of take-off.\",\n      \"follow_up\": \"Rangers should fly the drone farther from this herd on the next flight.\"\n    }\n  ],\n  \"closing\": \"The rest of the flight was calm; counts are estimates as animals under trees may be missed.\"\n}",
+  "judge": [
+    {
+      "part": "headline",
+      "raw": "{\n  \"summary_values\": \"duration_min: 27, distance_flown_km: 31.9, altitude_m: 60, farthest_m: 10000, farthest_direction: north-west, places_with_animals: 4, species: [Arabian oryx: 4, reem gazelle: 1], animals_seen: 14, incidents: [Car in an oryx herd, Oryx alert with the drone close], incidents_count: 2, nothing_unusual: false\",\n  \"verdict\": \"supported\",\n  \"problem\": \"\"\n}",
+      "reasons": []
+    },
+    {
+      "part": "stage S1",
+      "raw": "{\n  \"summary_values\": \"stage S1, leg outbound, place about 3.2 km north-west of take-off, herd a herd of 9 Arabian oryx, what_happened animals went in and out of cover (under trees) at times\",\n  \"verdict\": \"unsupported\",\n  \"problem\": \"The sentence states that an animal in the herd showed an alert status, but the facts only mention that the animals went in and out of cover (under trees) at times, without mentioning any alert status.\"\n}",
+      "reasons": [
+        "judge: stage S1: The sentence states that an animal in the herd showed an alert status, but the facts only mention that the animals went in and out of cover (under trees) at times, without mentioning any alert status."
+      ]
+    },
+    {
+      "part": "stage S2",
+      "raw": "{\n  \"summary_values\": \"stage S2, leg outbound, place about 5.3 km north-west of take-off, herd a herd of 2 Arabian oryx, animals Arabian oryx: 2, incident Oryx alert with the drone close, incident_at_min 8\",\n  \"verdict\": \"supported\",\n  \"problem\": \"\"\n}",
+      "reasons": []
+    },
+    {
+      "part": "stage S3",
+      "raw": "{\n  \"summary_values\": \"stage S3, leg outbound, distance_m 7600, place about 7.6 km north-west of take-off, herd a single Arabian oryx, animals Arabian oryx 1, what_happened all calm: no animal showed an unusual status\",\n  \"verdict\": \"supported\",\n  \"problem\": \"\"\n}",
+      "reasons": []
+    },
+    {
+      "part": "stage S4",
+      "raw": "{\n  \"summary_values\": \"stage S4, leg outbound, place about 9.5 km north-west of take-off, herd a mixed herd of 1 Arabian oryx and 1 reem gazelle, what_happened animals went in and out of cover (under trees) at times\",\n  \"verdict\": \"supported\",\n  \"problem\": \"\"\n}",
+      "reasons": []
+    },
+    {
+      "part": "incident I1",
+      "raw": "{\n  \"summary_values\": \"at_min: 4, place: about 3.2 km north-west of take-off, herd: a herd of 9 Arabian oryx, what_happened: no animal in the herd showed an alert status, vehicle: kind: car, at_min: 4, inside: true, where: inside the herd\",\n  \"verdict\": \"supported\",\n  \"problem\": \"\"\n}",
+      "reasons": []
+    },
+    {
+      "part": "follow-up I1",
+      "raw": "{\n  \"summary_values\": \"follow_up_topics: ['check whether the car was allowed in the reserve at that place and time']\",\n  \"verdict\": \"supported\",\n  \"problem\": \"\"\n}",
+      "reasons": []
+    },
+    {
+      "part": "incident I2",
+      "raw": "{\n  \"summary_values\": \"at_min: 8, place: about 5.3 km north-west of take-off, herd: a herd of 2 Arabian oryx, what_happened: an animal stayed alert with the drone close for much of the time\",\n  \"verdict\": \"supported\",\n  \"problem\": \"\"\n}",
+      "reasons": []
+    },
+    {
+      "part": "follow-up I2",
+      "raw": "{\n  \"summary_values\": \"follow_up_topics: [\\\"fly the drone farther from this herd on the next flight\\\"]\",\n  \"verdict\": \"supported\",\n  \"problem\": \"\"\n}",
+      "reasons": []
+    },
+    {
+      "part": "closing",
+      "raw": "{\n  \"summary_values\": \"rest_calm: true, counts_are_estimates: true, under_cover: true\",\n  \"verdict\": \"supported\",\n  \"problem\": \"\"\n}",
+      "reasons": []
+    }
+  ],
   "prompt_sha256": "b34f0b3065a2049d505a5f51268bf11526cc742f221caca49f0f91e273d68245",
   "summary": {
     "mission_id": "flight-20261203T170149Z",
@@ -331,29 +388,29 @@
       },
       {
         "stage": "S2",
-        "text": "Further on, at about 5.3 km north-west of take-off it found a herd of 2 Arabian oryx. See the incident below: oryx alert with the drone close."
+        "text": "At about 5.3 km north-west of take-off it found a herd of 2 Arabian oryx; an animal stayed alert with the drone close for much of the time."
       },
       {
         "stage": "S3",
-        "text": "Further on, at about 7.6 km north-west of take-off it found a single Arabian oryx. It was calm."
+        "text": "The drone flew farther north-west and found a single Arabian oryx about 7.6 km north-west of take-off; all calm: no animal showed an unusual status."
       },
       {
         "stage": "S4",
-        "text": "Further on, at about 9.5 km north-west of take-off it found a mixed herd of 1 Arabian oryx and 1 reem gazelle. Animals went in and out of cover (under trees) at times."
+        "text": "About 9.5 km north-west of take-off it found a mixed herd of 1 Arabian oryx and 1 reem gazelle; animals went in and out of cover (under trees) at times."
       }
     ],
     "incidents": [
       {
         "incident": "I1",
-        "text": "At minute 4 a car was seen inside a herd of 9 Arabian oryx, about 3.2 km north-west of take-off. No animal in the herd showed an alert status.",
-        "follow_up": "Check whether the car was allowed in the reserve at that place and time."
+        "text": "At minute 4 a car was seen inside a herd of 9 Arabian oryx about 3.2 km north-west of take-off. No animal in the herd showed an alert status. The car was inside the herd.",
+        "follow_up": "Rangers should check whether the car was allowed in the reserve at that place and time."
       },
       {
         "incident": "I2",
-        "text": "Between minute 8 and minute 15 the drone watched a herd of 2 Arabian oryx, about 5.3 km north-west of take-off. An animal stayed alert with the drone close for much of the time.",
-        "follow_up": "Fly the drone farther from this herd on the next flight."
+        "text": "At minute 8 an animal stayed alert with the drone close for much of the time in a herd of 2 Arabian oryx about 5.3 km north-west of take-off.",
+        "follow_up": "Rangers should fly the drone farther from this herd on the next flight."
       }
     ],
-    "closing": "Apart from the incidents above, the flight was calm. Counts are estimates: an animal lost from view and found again far away may be counted twice. Animals under trees may have been missed."
+    "closing": "The rest of the flight was calm; counts are estimates as animals under trees may be missed."
   }
 }
