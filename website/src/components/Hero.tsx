@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Maximize, Images, GraduationCap } from 'lucide-react';
 import { useLang } from '../context/LangContext';
+import GalleryStrip from './GalleryStrip';
 
 interface HeroProps {
   onNavigateGallery: () => void;
@@ -65,12 +66,24 @@ export default function Hero({ onNavigateGallery }: HeroProps) {
       const textTop = lerp(textTopStart, textTopEnd, p);
       const textBottomEnd = textTopEnd + textH * endScale;
       const gap = 16;
-      const bottomPad = 64;
-      const availH = Math.max(vh - textBottomEnd - gap - bottomPad, 120);
+      const bottomPad = 24;
+      // Under the video: 12 px, the photo cards (one row, 4:3), 12 px, the buttons (~40 px).
+      const cardsPerW = isMobile ? 0.25 - 0.02 : (0.75 - 0.06) / 6;
+      const belowFixed = 12 + 12 + 40;
+      const availH = Math.max(vh - textBottomEnd - gap - bottomPad - belowFixed, 160);
       const maxW = vw * (isMobile ? 0.95 : 0.6);
-      const targetW = Math.min(maxW, (availH * 16) / 9);
+      const targetW = Math.min(maxW, availH / (9 / 16 + cardsPerW));
       const targetH = (targetW * 9) / 16;
       const videoTopEnd = textBottomEnd + gap;
+
+      // The framed layout seldom fills the screen (width cap, tall phones): pull the next
+      // section up by the empty band under the buttons so no big gap is left after the hero.
+      const contentBottom = videoTopEnd + targetH + 12 + cardsPerW * targetW + belowFixed;
+      const pullUp = Math.max(Math.round(vh - contentBottom - 16), 0);
+      if (hero.dataset.pull !== String(pullUp)) {
+        hero.dataset.pull = String(pullUp);
+        hero.style.marginBottom = `-${pullUp}px`;
+      }
 
       heroText.style.position = 'absolute';
       heroText.style.left = '0';
@@ -93,6 +106,7 @@ export default function Hero({ onNavigateGallery }: HeroProps) {
       videoBox.classList.toggle('is-framed', isFramed);
       if (videoActions) {
         videoActions.style.top = `${lerp(0, videoTopEnd, p) + lerp(vh, targetH, p) + 12}px`;
+        videoActions.style.width = `${lerp(vw, targetW, p)}px`;
         videoActions.classList.toggle('is-visible', isFramed);
       }
     };
@@ -198,6 +212,8 @@ export default function Hero({ onNavigateGallery }: HeroProps) {
         </div>
 
         <div className="video-actions" id="video-actions" ref={videoActionsRef}>
+          <GalleryStrip onNavigateGallery={onNavigateGallery} />
+          <div className="video-actions__buttons">
           <button
             className="video-fullscreen-btn"
             id="video-fullscreen-btn"
@@ -216,6 +232,7 @@ export default function Hero({ onNavigateGallery }: HeroProps) {
             <Images size={16} />
             <span>{t.nav_gallery}</span>
           </button>
+          </div>
         </div>
 
         <div className="hero-content" id="hero-text" ref={heroTextRef}>

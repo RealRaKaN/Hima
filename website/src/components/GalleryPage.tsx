@@ -1,30 +1,9 @@
 import { useState, useCallback, useEffect } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { useLang } from '../context/LangContext';
+import { galleryPhotos, LICENSE_URL } from '../data/gallery';
 
-interface GalleryItem {
-  src: string;
-  en?: string;
-  ar?: string;
-}
-
-const base = import.meta.env.BASE_URL;
-
-const galleryItems: GalleryItem[] = [
-  { src: `${base}assets/images/gallery/3.jpg` },
-  { src: `${base}assets/images/gallery/11.jpg` },
-  { src: `${base}assets/images/gallery/4.jpg` },
-  { src: `${base}assets/images/gallery/5.jpg` },
-  { src: `${base}assets/images/gallery/7.jpg` },
-  { src: `${base}assets/images/gallery/8.jpg` },
-  { src: `${base}assets/images/gallery/9.jpg` },
-  { src: `${base}assets/images/gallery/10.jpg` },
-  { src: `${base}assets/images/gallery/12.jpg` },
-  { src: `${base}assets/images/gallery/6.jpg` },
-  { src: `${base}assets/images/gallery/13.jpg` },
-  { src: `${base}assets/images/gallery/1.jpg` },
-  { src: `${base}assets/images/gallery/2.jpg` },
-];
+const galleryItems = galleryPhotos;
 
 interface GalleryPageProps {
   onNavigateHome: () => void;
@@ -33,10 +12,6 @@ interface GalleryPageProps {
 export default function GalleryPage({ onNavigateHome }: GalleryPageProps) {
   const { t, lang } = useLang();
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
-
-  const getCaption = (item: GalleryItem) => {
-    return lang === 'ar' ? item.ar || item.en || '' : item.en || item.ar || '';
-  };
 
   const openLightbox = (i: number) => {
     setLightboxIndex(i);
@@ -83,7 +58,6 @@ export default function GalleryPage({ onNavigateHome }: GalleryPageProps) {
       ) : (
         <div className="gallery-grid" id="gallery-grid">
           {galleryItems.map((item, i) => {
-            const caption = getCaption(item);
             return (
               <button
                 key={item.src}
@@ -91,13 +65,25 @@ export default function GalleryPage({ onNavigateHome }: GalleryPageProps) {
                 className="gallery-item glass"
                 onClick={() => openLightbox(i)}
               >
-                <img loading="lazy" src={item.src} alt={caption || `Gallery ${i + 1}`} />
-                {caption && <span className="gallery-caption">{caption}</span>}
+                <img loading="lazy" src={item.thumb} alt={`Gallery ${i + 1}`} />
               </button>
             );
           })}
         </div>
       )}
+
+      <p className="gallery-credits">
+        {lang === 'ar'
+          ? 'المربعات رسمها نموذج حِمى. صور ويكيميديا كومنز من تصوير: '
+          : 'Boxes drawn by the Hima detector. Wikimedia Commons photos by: '}
+        {galleryItems.filter((p) => p.artist && p.license).map((p, i) => (
+          <span key={p.src}>
+            {i > 0 && ' · '}
+            <a href={p.page} target="_blank" rel="noopener noreferrer">{p.artist}</a>{' '}
+            (<a href={LICENSE_URL[p.license!]} target="_blank" rel="noopener noreferrer">{p.license}</a>)
+          </span>
+        ))}
+      </p>
 
       <div className="gallery-back">
         <button
@@ -139,13 +125,8 @@ export default function GalleryPage({ onNavigateHome }: GalleryPageProps) {
           <figure className="lightbox-figure">
             <img
               src={galleryItems[lightboxIndex].src}
-              alt={getCaption(galleryItems[lightboxIndex])}
+              alt={`Gallery ${lightboxIndex + 1}`}
             />
-            {getCaption(galleryItems[lightboxIndex]) && (
-              <figcaption>
-                {getCaption(galleryItems[lightboxIndex])}
-              </figcaption>
-            )}
           </figure>
           <button
             className="lightbox-btn lightbox-next"

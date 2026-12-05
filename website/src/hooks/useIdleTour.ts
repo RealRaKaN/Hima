@@ -72,12 +72,12 @@ export function useIdleTour({
         const progress = Math.min(elapsed / durationMs, 1);
         const ease = easeInOutCubic(progress);
 
-        window.scrollTo(0, startY + distance * ease);
+        window.scrollTo({ top: startY + distance * ease, behavior: 'instant' as ScrollBehavior });
 
         if (progress < 1) {
           animFrameIdRef.current = requestAnimationFrame(step);
         } else {
-          window.scrollTo(0, targetY);
+          window.scrollTo({ top: targetY, behavior: 'instant' as ScrollBehavior });
           onComplete();
         }
       };
