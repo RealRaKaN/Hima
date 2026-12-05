@@ -571,7 +571,8 @@
   .hardware-description { margin-top: 1rem; color: var(--text-muted); }
   /* Touch: every drag on the model turns the drone (touch-action="none"); on phones the model
      is shorter so the page can still be scrolled by dragging around it. */
-  .drone-stage { width: 100%; height: 480px; position: relative; }
+  .drone-stage { width: 100%; height: 480px; position: relative; touch-action: none; }
+  .drone-stage model-viewer { touch-action: none; }
   @media (max-width: 768px) {
     .hardware-card { padding: 1rem; }
     .drone-stage,

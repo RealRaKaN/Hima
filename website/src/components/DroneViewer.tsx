@@ -21,6 +21,19 @@ export default function DroneViewer() {
     if (near) loadModelViewer();
   }, [near]);
 
+  // A finger moving on the model turns the drone, never the page. touch-action alone is not
+  // honoured everywhere (iOS Safari inside model-viewer), so the move is also cancelled here.
+  const stageRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const block = (e: TouchEvent) => {
+      if (e.cancelable) e.preventDefault();
+    };
+    stage.addEventListener('touchmove', block, { passive: false });
+    return () => stage.removeEventListener('touchmove', block);
+  }, []);
+
   return (
     <section id="hardware" className="container fade-in py-16" ref={ref}>
       <motion.div
@@ -42,6 +55,7 @@ export default function DroneViewer() {
         <div className="glass hardware-card p-8">
           <div
             className="drone-stage"
+            ref={stageRef}
             dangerouslySetInnerHTML={{
               __html: `
                 <model-viewer
